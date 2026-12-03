@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>chokud.ai Pages</title>
+    <link rel="stylesheet" href="./assets/site.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>AI補助付きAtCoder アニメーション</h1>
+      <p>
+        ユーザースクリプト「AI補助付きAtCoder」の動作イメージをアニメーションで表示しています。
+      </p>
+
+      <section class="demo" aria-label="アニメーションデモ">
+        <div class="terminal" aria-hidden="true">
+          <div class="terminal-header">main.cpp</div>
+          <pre id="code-window"></pre>
+        </div>
+        <div id="assist-message" class="assist-message" role="status" aria-live="polite"></div>
+      </section>
+
+      <footer>
+        <p>
+          出典:
+          <a href="https://greasyfork.org/ja/scripts/539951-ai%E8%A3%9C%E5%8A%A9%E4%BB%98%E3%81%8Datcoder" rel="noopener noreferrer">
+            Greasy Fork — AI補助付きAtCoder
+          </a>
+        </p>
+        <p><a href="./pages/">ページ一覧</a></p>
+      </footer>
+    </main>
+    <script src="./assets/ai-assist-demo.js"></script>
+  </body>
+</html>
