@@ -26,7 +26,7 @@ async function runAnimation() {
   assistButton.disabled = true;
   assistStatus.textContent = "智神を召喚しています…";
 
-  const source = originalCode;
+  let source = "";
   setEditor(`\n${source}`);
   await sleep(1000);
   setEditor(`智\n${source}`);
@@ -50,15 +50,24 @@ async function runAnimation() {
   setEditor(`#include <bits/stdc++.h>\nusing namespace std;\n\n${asciiChokudai}\n${source}`);
   await sleep(500);
   setEditor(`#include <bits/stdc++.h>\nusing namespace std;\n#include <atcoder/all>\n${asciiChokudai}\n${source}`);
+  await sleep(500);
+  source = "int main() {";
+  setEditor(`#include <bits/stdc++.h>\nusing namespace std;\n#include <atcoder/all>\n${source}\n${asciiChokudai}`);
+  await sleep(500);
+  source = "int main() {\n  return 0;";
+  setEditor(`#include <bits/stdc++.h>\nusing namespace std;\n#include <atcoder/all>\n${source}\n${asciiChokudai}`);
+  await sleep(500);
+  source = originalCode;
+  setEditor(`#include <bits/stdc++.h>\nusing namespace std;\n#include <atcoder/all>\n${source}\n${asciiChokudai}`);
   await sleep(1000);
 
   const farewell = speakingChokudai("あとは頑張るのじゃぞ");
   for (let i = appearance.length - 1; i >= 0; i -= 1) {
     await sleep(100);
     setEditor(
-      `#include <bits/stdc++.h>\nusing namespace std;\n#include <atcoder/all>\n${farewell
+      `#include <bits/stdc++.h>\nusing namespace std;\n#include <atcoder/all>\n${source}\n${farewell
         .slice(0, i)
-        .join("\n")}\n${source}`
+        .join("\n")}`
     );
   }
 
@@ -67,5 +76,5 @@ async function runAnimation() {
   assistButton.disabled = false;
 }
 
-setEditor(originalCode);
+setEditor("");
 assistButton.addEventListener("click", runAnimation);
