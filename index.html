@@ -3,32 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>chokud.ai Pages</title>
+    <title>chokud.ai</title>
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
   <body>
     <main class="container">
-      <h1>AI補助付きAtCoder アニメーション</h1>
-      <p>
-        ユーザースクリプト「AI補助付きAtCoder」の動作イメージをアニメーションで表示しています。
-      </p>
+      <h1>chokud.ai</h1>
 
       <section class="demo" aria-label="アニメーションデモ">
-        <div class="terminal" aria-hidden="true">
-          <div class="terminal-header">main.cpp</div>
+        <div class="terminal">
+          <div class="terminal-header">
+            <span>main.cpp</span>
+            <button id="assist-button" class="assist-button" type="button">chokudAI補助</button>
+          </div>
           <pre id="code-window"></pre>
         </div>
-        <div id="assist-message" class="assist-message" role="status" aria-live="polite"></div>
-      </section>
-
-      <footer>
+        <p id="assist-status" class="assist-status" role="status" aria-live="polite">
+          「AI補助」を押すとアニメーションが始まります。
+        </p>
         <p>
           出典:
           <a href="https://greasyfork.org/ja/scripts/539951-ai%E8%A3%9C%E5%8A%A9%E4%BB%98%E3%81%8Datcoder" rel="noopener noreferrer">
             Greasy Fork — AI補助付きAtCoder
           </a>
         </p>
+      </section>
+
+      <footer>
         <p><a href="./pages/">ページ一覧</a></p>
+        <p>このページはファンサイトです。chokudai（高橋直大）さんとは関係ありません。アイデア・苦情等は<a href="https://bluejam.blue/" rel="noopener noreferrer">@blue_jam</a>までお願いします。</p>
       </footer>
     </main>
     <script src="./assets/ai-assist-demo.js"></script>
