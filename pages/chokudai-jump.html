@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#102c3c" />
+    <title>CHOKU JUMP | chokud.ai</title>
+    <link rel="stylesheet" href="../assets/jump.css" />
+    <script src="../assets/jump.js" defer></script>
+  </head>
+  <body>
+    <main class="arcade">
+      <header class="page-header">
+        <a href="../index.html" class="back-link">← chokud.ai</a>
+        <span class="edition">BROWSER ARCADE / 02</span>
+      </header>
+
+      <div class="heading">
+        <p class="eyebrow">ONE MORE JUMP!</p>
+        <h1>CHOKU <span>JUMP</span></h1>
+        <p>chokudaiさんを跳ねさせて、柱の隙間をくぐり抜けよう。</p>
+      </div>
+
+      <section class="game-shell" aria-label="柱の隙間を通り抜けるゲーム">
+        <div class="hud" aria-live="polite">
+          <div><span class="hud-label">SCORE</span><strong id="score">00</strong></div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div><span class="hud-label">BEST</span><strong id="best">00</strong></div>
+        </div>
+        <div class="stage" id="stage">
+          <canvas id="game" width="420" height="640" aria-label="タップ、クリック、スペースキー、または上矢印キーでジャンプ"></canvas>
+
+          <div class="overlay intro" id="intro">
+            <div class="intro-card">
+              <div class="preview-wrap"><img src="../assets/game/chokudai_jump_65.webp" alt="ジャンプするchokudaiさん" /></div>
+              <span class="card-kicker">READY TO FLY?</span>
+              <h2>柱をぬけろ！</h2>
+              <p>タップ・クリック・スペースキーでジャンプ。<br />タイミングよく跳ねて、隙間を通り抜けよう。</p>
+              <button id="start" class="main-button" type="button">スタート <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+
+          <div class="overlay result" id="result" hidden>
+            <div class="result-card">
+              <span class="card-kicker">GAME OVER</span>
+              <h2>もう一回！</h2>
+              <p>今回のスコア <strong id="final-score">0</strong></p>
+              <p id="record-message" class="record-message" hidden>NEW RECORD!</p>
+              <button id="retry" class="main-button" type="button">もう一度あそぶ <span aria-hidden="true">↗</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="game-bottom"><span>← 柱が流れて、右へ前進 →</span><span>FLAP TO FLY</span></div>
+      </section>
+
+      <p class="controls-note">スマートフォン: 画面をタップ　/　PC: クリック・スペースキー・↑キー</p>
+      <footer><a href="./index.html">ページ一覧へ</a><span>FAN-MADE GAME</span></footer>
+    </main>
+  </body>
+</html>
