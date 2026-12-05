@@ -70,6 +70,12 @@
     result.hidden = false;
   }
 
+  document.getElementById('share-x').addEventListener('click', () => {
+    const text = `CHOKU JUMPで${score}点！ #chokudai #chokudai_jump`;
+    const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`;
+    window.open(shareUrl, '_blank', 'noopener,noreferrer');
+  });
+
   function addPipe() {
     const gap = Math.max(205, 224 - score * 1.4);
     const desired = 205 + Math.random() * 195;

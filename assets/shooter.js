@@ -45,6 +45,14 @@
     document.getElementById('retry').focus({ preventScroll: true });
   }
 
+  document.getElementById('share-x').addEventListener('click', () => {
+    const resultText = state === 'win' ? 'クリア' : 'ゲームオーバー';
+    const clearTime = state === 'win' ? ` TIME ${elapsed.toFixed(1)}s` : '';
+    const text = `VS. chokudai ${resultText}！${clearTime} SCORE ${String(score).padStart(6, '0')} #chokudai #chokudai_shooter`;
+    const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`;
+    window.open(shareUrl, '_blank', 'noopener,noreferrer');
+  });
+
   function aimAtPlayer(x, y, speed, spread = 0) {
     const angle = Math.atan2(player.y - y, player.x - x) + spread;
     enemyShots.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 6 });
