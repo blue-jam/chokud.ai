@@ -90,6 +90,25 @@ a {
   color: #9da7b3;
 }
 
+.game-link {
+  margin: 2rem 0;
+  padding: 1.5rem;
+  border: 1px solid #39735b;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #122820, #161b22 70%);
+}
+
+.game-link-label {
+  color: #7ee787;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.game-link h2 { margin: 0.35rem 0; }
+.game-link p { color: #c9d1d9; }
+.game-link a { font-weight: 700; }
+
 @media (max-width: 560px) {
   #code-window {
     min-height: 29rem;

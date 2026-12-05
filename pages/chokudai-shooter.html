@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080d19" />
+    <title>VS. chokudai | chokud.ai</title>
+    <link rel="stylesheet" href="../assets/shooter.css" />
+    <script src="../assets/shooter.js" defer></script>
+  </head>
+  <body>
+    <main class="arcade">
+      <header class="page-header">
+        <a href="../index.html" class="back-link">← chokud.ai</a>
+        <span class="edition">BROWSER ARCADE / 01</span>
+      </header>
+
+      <div class="heading">
+        <p class="eyebrow">THE FINAL CONTEST</p>
+        <h1>VS. <span>chokudai</span></h1>
+        <p>弾をかわして、ボスのHPをゼロにしよう。</p>
+      </div>
+
+      <section class="game-shell" aria-label="シューティングゲーム">
+        <div class="hud">
+          <div class="hud-top"><span>BOSS <strong>chokudai</strong></span><span id="boss-percent">100%</span></div>
+          <div class="health-track"><div id="boss-health" class="health-fill"></div></div>
+          <div class="hud-bottom"><span>PLAYER <strong id="lives">♥ ♥ ♥</strong></span><span>SCORE <strong id="score">000000</strong></span></div>
+        </div>
+
+        <div class="stage" id="stage">
+          <canvas id="game" width="420" height="680" aria-label="ゲーム画面。ドラッグまたは矢印キーで自機を動かします"></canvas>
+
+          <div class="overlay intro" id="intro">
+            <div class="intro-card">
+              <div class="boss-preview"><img src="../assets/game/chokudai_005.webp" alt="chokudaiさん" /></div>
+              <span class="versus">BOSS APPROACHING</span>
+              <h2>READY?</h2>
+              <p>移動はドラッグ、または矢印キー / WASD。<br />弾は自動で発射します。</p>
+              <button id="start" class="main-button" type="button">ゲームスタート <span>→</span></button>
+            </div>
+          </div>
+
+          <div class="overlay result" id="result" hidden>
+            <img id="result-photo" class="result-photo" src="../assets/game/chokudai_044.webp" alt="chokudaiさん" />
+            <div id="win-photos" class="win-photos" aria-label="chokudaiさんが人文字でACを表現" hidden>
+              <img src="../assets/game/chokudai_007.webp" alt="人文字のA" />
+              <img src="../assets/game/chokudai_009.webp" alt="人文字のC" />
+            </div>
+            <div class="result-content">
+              <span id="result-label" class="result-label">GAME OVER</span>
+              <h2 id="result-title">AC、そのまさかだよ</h2>
+              <p id="result-score">SCORE 000000</p>
+              <button id="retry" class="main-button" type="button">もう一度挑戦 <span>↗</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="controls-note">スマートフォン: ゲーム画面を指でドラッグ　/　PC: 矢印キー・WASD、マウス</p>
+      <footer><a href="./index.html">ページ一覧へ</a><span>FAN-MADE GAME</span></footer>
+    </main>
+  </body>
+</html>
