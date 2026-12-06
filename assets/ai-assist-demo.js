@@ -77,4 +77,5 @@ async function runAnimation() {
 }
 
 setEditor("");
+window.addEventListener("load", runAnimation, { once: true });
 assistButton.addEventListener("click", runAnimation);
