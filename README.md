@@ -52,3 +52,13 @@ docker compose -f compose.yaml -f compose.local.yaml up --build
 このモードでは`data/actions.json`を読み込み、変更を最短60秒間隔（既定は5分）で索引に反映します。`POLL_SECONDS=60`で間隔を変更できます。検索モデルは初回起動時に別途取得されます。
 
 公開時はComposeのAPIをHTTPSリバースプロキシの背後で動かし、`FRONTEND_ORIGIN=https://chokud.ai`を設定します。ローカルのViteプレビューからAPIを使う場合は、Compose起動時に`FRONTEND_ORIGIN=http://127.0.0.1:4173`を指定します。`DATA_URL`は公開リポジトリ`main`のJSONファイルを指し、APIは5分ごとにファイルをダウンロードしてSHA-256の差分を調べます。差分があれば索引を更新し、失敗時は前の索引を使います。GitHubのAPIキーは使いません。検索方式は`hybrid`（既定）、`keyword`、`semantic`です。埋め込みモデルは`intfloat/multilingual-e5-small`の固定リビジョンを使い、初回起動時にモデルを取得します。
+
+サーバーでは、共通の`reverse-proxy` Dockerネットワーク作成後に次のComposeを起動します。APIのポートはホストへ公開しません。
+
+```sh
+cd apps/actions
+docker compose -f compose.server.yaml up -d --build
+curl https://actions-api.chokud.ai/health
+```
+
+`actions-api.chokud.ai`のDNSをサーバーに向けた後、`setup`リポジトリの`server/playbook.yml`を`--tags proxy`で適用してnginxの設定とLet's Encrypt証明書を反映します。GitHubリポジトリ変数`ACTIONS_API_URL`は`https://actions-api.chokud.ai`に設定します。

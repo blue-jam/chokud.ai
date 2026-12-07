@@ -1,0 +1,23 @@
+name: chokud-actions
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      FRONTEND_ORIGIN: https://chokud.ai
+      DATA_URL: https://raw.githubusercontent.com/blue-jam/chokud.ai/main/apps/actions/data/actions.json
+      POLL_SECONDS: 300
+    volumes:
+      - action-state:/state
+    networks:
+      proxy:
+        aliases: [actions-api]
+
+volumes:
+  action-state:
+
+networks:
+  proxy:
+    name: reverse-proxy
+    external: true
