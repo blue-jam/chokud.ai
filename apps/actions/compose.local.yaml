@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      DATA_SOURCE: local
+      DATA_URL: ""
+    volumes:
+      - ./data:/app/data:ro

@@ -1,8 +1,54 @@
 # chokud.ai
 
-GitHub Pages 用の静的サイトです。
+複数アプリを置けるモノレポです。
 
-- トップ（アニメーションを表示）: `/index.html`
-- ページ一覧: `/pages/index.html`
+| ディレクトリ | 内容 |
+| --- | --- |
+| `apps/site/` | GitHub Pages向けサイト。React検索ページと既存の静的ページ |
+| `apps/actions/` | AtCoder収集CLI、検索API、公開する要約データ |
 
-`/pages/` に HTML を追加すると、ページを増やせます。
+## サイト
+
+Node.js 24.22.1で以下を実行します。
+
+```sh
+cd apps/site
+npm ci
+npm run build
+npm run preview
+```
+
+`dist/`に既存ページと`/pages/takahashi-actions.html`が出力されます。ローカルのAPIを使う場合は`VITE_API_URL=http://localhost:8000 npm run build`とします。
+
+GitHub Pagesの公開元を **GitHub Actions** に変更し、リポジトリ変数`ACTIONS_API_URL`に公開APIのHTTPSオリジンを設定してください。独自ドメイン`chokud.ai`はPages設定で維持してください。`main`へのpushでPagesが更新されます。
+
+## 収集とAPI
+
+Python依存関係には`uv`を使います。LM Studioでチャットモデルを読み込み、ローカルサーバーを起動してから実行します。
+
+```sh
+cd apps/actions
+uv sync --frozen
+uv run --frozen python -m backend.collector --start 2025-04-01 --end 2025-04-30 --model YOUR_MODEL_ID
+```
+
+指定期間はコンテスト開始日の日本時間で両端を含みます。CLIは過去コンテスト全種別を調べ、問題IDで重複排除します。一覧探索中はページごとの対象数、処理中はコンテスト・問題の位置と追加・スキップ・失敗件数、最後に合計を表示します。AtCoderへのアクセスは1本ずつ、5秒以上の間隔を空け、HTMLを`.cache/atcoder/`へ保存します。試行時には`--max-pages 1`を指定できます。要約は`apps/actions/data/actions.json`に逐次保存されます。内容を確認して`main`へ反映してください。問題文はGit管理しません。
+
+APIのローカル起動:
+
+```sh
+cd apps/actions
+docker compose up --build
+curl --get --data-urlencode 'q=ウナギ' --data-urlencode 'mode=keyword' 'http://localhost:8000/api/actions'
+```
+
+リモートリポジトリのデータを参照せず、手元の`data/actions.json`を使う場合:
+
+```sh
+cd apps/actions
+docker compose -f compose.yaml -f compose.local.yaml up --build
+```
+
+このモードでは`data/actions.json`を読み込み、変更を最短60秒間隔（既定は5分）で索引に反映します。`POLL_SECONDS=60`で間隔を変更できます。検索モデルは初回起動時に別途取得されます。
+
+公開時はComposeのAPIをHTTPSリバースプロキシの背後で動かし、`FRONTEND_ORIGIN=https://chokud.ai`を設定します。ローカルのViteプレビューからAPIを使う場合は、Compose起動時に`FRONTEND_ORIGIN=http://127.0.0.1:4173`を指定します。`DATA_URL`は公開リポジトリ`main`のJSONファイルを指し、APIは5分ごとにファイルをダウンロードしてSHA-256の差分を調べます。差分があれば索引を更新し、失敗時は前の索引を使います。GitHubのAPIキーは使いません。検索方式は`hybrid`（既定）、`keyword`、`semantic`です。埋め込みモデルは`intfloat/multilingual-e5-small`の固定リビジョンを使い、初回起動時にモデルを取得します。

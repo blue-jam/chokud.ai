@@ -1,0 +1,15 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-https://chokud.ai}
+      DATA_URL: ${DATA_URL:-https://raw.githubusercontent.com/blue-jam/chokud.ai/main/apps/actions/data/actions.json}
+      POLL_SECONDS: ${POLL_SECONDS:-300}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - action-state:/state
+
+volumes:
+  action-state:

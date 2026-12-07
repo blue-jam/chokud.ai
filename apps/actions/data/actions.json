@@ -1,0 +1,173 @@
+[
+  {
+    "task_id": "abc400_a",
+    "title": "A - ABC400 Party",
+    "summary": "高橋君は、A行×B列の長方形に400人を隙間なく並べるための正整数 B を求めている。",
+    "url": "https://atcoder.jp/contests/abc400/tasks/abc400_a?lang=ja",
+    "contest": "AtCoder Beginner Contest 400",
+    "contest_date": "2025-04-05",
+    "statement_sha256": "18493308a6c60d971caf9a2723b8c786973358fbf13c5ac34c10cc4f212a837e"
+  },
+  {
+    "task_id": "abc400_d",
+    "title": "D - Takahashi the Wall Breaker",
+    "summary": "高橋君は、開始地点 (A,B) から魚屋のある区画 (C,D) へ到達するために、隣接セルへの移動と前蹴りによって壁を道に変える操作を繰り返し、必要な前蹴り回数の最小化を目指す。",
+    "url": "https://atcoder.jp/contests/abc400/tasks/abc400_d?lang=ja",
+    "contest": "AtCoder Beginner Contest 400",
+    "contest_date": "2025-04-05",
+    "statement_sha256": "0dff61f7b2f67ac41f72960140efebe017dc28be5258344fe88085de1a55829a"
+  },
+  {
+    "task_id": "abc400_g",
+    "title": "G - Patisserie ABC 3",
+    "summary": "高橋君はABC洋菓子店で、AtCoder Beginner Contest 400 を記念したケーキセットを販売するため、重複しない K 組のペアを作り、各ペアの価格（3属性の合計の最大値）の総和を最大化しようとしている。",
+    "url": "https://atcoder.jp/contests/abc400/tasks/abc400_g?lang=ja",
+    "contest": "AtCoder Beginner Contest 400",
+    "contest_date": "2025-04-05",
+    "statement_sha256": "429a366fd29fff7e6d93d13c51d0fbbd82ccd4d3b8e3d409e94601737054db23"
+  },
+  {
+    "task_id": "abc401_b",
+    "title": "B - Unauthorized",
+    "summary": "高橋くんはログイン・ログアウトや公開ページ／非公開ページへのアクセスという操作を N 回実施し、その結果として認証エラーが返された回数を求める。",
+    "url": "https://atcoder.jp/contests/abc401/tasks/abc401_b?lang=ja",
+    "contest": "AtCoder Beginner Contest 401",
+    "contest_date": "2025-04-12",
+    "statement_sha256": "37c2650c9636dd8dc0ae26f2b1e3db95063ae532446d0998b27ad9214ef76e92"
+  },
+  {
+    "task_id": "abc401_g",
+    "title": "G - Push Simultaneously",
+    "summary": "高橋くんは各自の出発位置から対応するボタンの座標へ歩き、全員が同時にすべてのボタンを押せるようにすることを目指す。",
+    "url": "https://atcoder.jp/contests/abc401/tasks/abc401_g?lang=ja",
+    "contest": "AtCoder Beginner Contest 401",
+    "contest_date": "2025-04-12",
+    "statement_sha256": "559ce7ba0197d3881277e93dfe69286b28e6d90360c06d0a9d5e43ecd2bff8f7"
+  },
+  {
+    "task_id": "abc402_b",
+    "title": "B - Restaurant Queue",
+    "summary": "高橋君はAtCoderレストランの待ち行列を管理し、タイプ 1でメニュー番号Xを持つ客を列の末尾に追加し、タイプ 2で先頭の客を取り出してその食券のメニュー番号を出力します。",
+    "url": "https://atcoder.jp/contests/abc402/tasks/abc402_b?lang=ja",
+    "contest": "東京海上日動プログラミングコンテスト2025（AtCoder Beginner Contest 402）",
+    "contest_date": "2025-04-19",
+    "statement_sha256": "18810f3c99be222dcb5a910a61b43be1648344ac834d7847f6e1cc6c514fd220"
+  },
+  {
+    "task_id": "abc402_e",
+    "title": "E - Payment Required",
+    "summary": "高橋君は予算 X 円以内で、各問題 i の提出費用 C_i と正解確率 P_i を考慮しながら提出順序を選択し、正解した問題の得点合計の期待値を最大化しようとしている。",
+    "url": "https://atcoder.jp/contests/abc402/tasks/abc402_e?lang=ja",
+    "contest": "東京海上日動プログラミングコンテスト2025（AtCoder Beginner Contest 402）",
+    "contest_date": "2025-04-19",
+    "statement_sha256": "a0b44dd281ffabc5edb5c10b033e19d975beef7a8a34d9177e14a34c8c1c443b"
+  },
+  {
+    "task_id": "masters2025_final_a",
+    "title": "A - Cooperative Trash Sorting (A)",
+    "summary": "高橋くんは自分の手と相手の手を動かして三角形領域を形成し、燃えるごみをすべて回収する。資源ごみは回収しないように注意しながら操作を行う。",
+    "url": "https://atcoder.jp/contests/masters2025-final-open/tasks/masters2025_final_a?lang=ja",
+    "contest": "第二回マスターズ選手権-決勝-(オープンコンテスト)",
+    "contest_date": "2025-04-19",
+    "statement_sha256": "cefe42c43221c0cdca13d2df10202aec3b15e8006606d2770afba18a0773ddde"
+  },
+  {
+    "task_id": "abc441_c",
+    "title": "C - Sake or Water",
+    "summary": "高橋君は、どのカップに日本酒が入っているか分からなくても必ず X ml 以上の日本酒を摂取できるように、最小の杯数を選びたい。",
+    "url": "https://atcoder.jp/contests/abc441/tasks/abc441_c?lang=ja",
+    "contest": "AtCoder Beginner Contest 441 (Promotion of Engineer Guild Fes)",
+    "contest_date": "2026-01-17",
+    "statement_sha256": "bad632c2bf2b65f5addf31805f942230551e72e6b60149eabb439aab274194e2"
+  },
+  {
+    "task_id": "abc441_f",
+    "title": "F - Must Buy",
+    "summary": "高橋君は、価格の合計が M 円以下となるように、いくつかの商品を選択する。",
+    "url": "https://atcoder.jp/contests/abc441/tasks/abc441_f?lang=ja",
+    "contest": "AtCoder Beginner Contest 441 (Promotion of Engineer Guild Fes)",
+    "contest_date": "2026-01-17",
+    "statement_sha256": "bf0ea03b3abf2615341bb7f298f543f43089527dc5fed2e6aec069d1875fadd1"
+  },
+  {
+    "task_id": "abc442_b",
+    "title": "B - Music Player",
+    "summary": "高橋君は初期状態（音量0・曲停止）から、与えられた整数 A_i に従って音量を増減させたり再生/停止を切り替えたりして操作を行い、各操作終了後に『音量が3以上で曲が再生中』かどうかを判定する。",
+    "url": "https://atcoder.jp/contests/abc442/tasks/abc442_b?lang=ja",
+    "contest": "JPRSプログラミングコンテスト2026#1（AtCoder Beginner Contest 442）",
+    "contest_date": "2026-01-24",
+    "statement_sha256": "e5ac989d411790193498effd63d74f0936231aaa3654bc15e1747722a80696f9"
+  },
+  {
+    "task_id": "abc442_e",
+    "title": "E - Laser Takahashi",
+    "summary": "高橋君は原点に立ち、レーザーで自分の向いている方向のモンスターを次々に破壊しながら、まずA_jの方向へ向き、時計回りに回転してB_jの方向になるまで進み、その間に通過したすべてのモンスター（A_jとB_jを含む）を消滅させる。",
+    "url": "https://atcoder.jp/contests/abc442/tasks/abc442_e?lang=ja",
+    "contest": "JPRSプログラミングコンテスト2026#1（AtCoder Beginner Contest 442）",
+    "contest_date": "2026-01-24",
+    "statement_sha256": "2c08af1d2d02b58ba8cdecefacc6c46af5b5f13031880ab547d985e5dce75eba"
+  },
+  {
+    "task_id": "abc443_b",
+    "title": "B - Setsubun",
+    "summary": "高橋君は節分ごとに自分の年齢分の豆を食べ、今年（N歳）から累計K個以上になるまで待つ。",
+    "url": "https://atcoder.jp/contests/abc443/tasks/abc443_b?lang=ja",
+    "contest": "デンソークリエイトプログラミングコンテスト2026（AtCoder Beginner Contest 443）",
+    "contest_date": "2026-01-31",
+    "statement_sha256": "56fa5c62c93bfee644f8c9cc03ffbc146a59defeed081e763c129506c08bdcea"
+  },
+  {
+    "task_id": "abc443_c",
+    "title": "C - Chokutter Addiction",
+    "summary": "高橋君は勤務開始時にchokutterを開き、青木君が背後を通りかかった瞬間に閉じ、閉じた時刻からちょうど100秒後に再び開くというサイクルで業務時間中に閲覧する。",
+    "url": "https://atcoder.jp/contests/abc443/tasks/abc443_c?lang=ja",
+    "contest": "デンソークリエイトプログラミングコンテスト2026（AtCoder Beginner Contest 443）",
+    "contest_date": "2026-01-31",
+    "statement_sha256": "29c0407a995324001de71784c3282734f009b71b4d3c62b66ecf2de67bae5db2"
+  },
+  {
+    "task_id": "abc443_e",
+    "title": "E - Climbing Silver",
+    "summary": "高橋君は開始地点 (N, C) から、上方向に左・中央・右のいずれかへ移動し、壁がある場合は条件に応じて破壊しながら進む。各列 i について、失敗せずに (1,i) に到達できるかどうかを示す長さ N の文字列 R を作成する。",
+    "url": "https://atcoder.jp/contests/abc443/tasks/abc443_e?lang=ja",
+    "contest": "デンソークリエイトプログラミングコンテスト2026（AtCoder Beginner Contest 443）",
+    "contest_date": "2026-01-31",
+    "statement_sha256": "6e7a98248773b152930f49faefb4d5b288692bdb94c0f7a085856c1242df1187"
+  },
+  {
+    "task_id": "abc487_a",
+    "title": "A - Inch",
+    "summary": "アメリカン高橋君とブラジリアン高橋君の身長を比較し、どちらが高いかに応じて A または B を出力する。",
+    "url": "https://atcoder.jp/contests/abc487/tasks/abc487_a?lang=ja",
+    "contest": "AtCoder Beginner Contest 487",
+    "contest_date": "2026-12-05",
+    "statement_sha256": "f359b32199b866c0e08a95de555d7dd94fa697e8bb29d568253c84ed21a82412"
+  },
+  {
+    "task_id": "abc487_b",
+    "title": "B - D/vided by 2",
+    "summary": "高橋君はパンを1枚ずつ食べ、最初のパンの満足度はAで以降は直前の半分になる。その合計満足度をB以上にできるか判定し、可能なら必要な最小枚数を求める。",
+    "url": "https://atcoder.jp/contests/abc487/tasks/abc487_b?lang=ja",
+    "contest": "AtCoder Beginner Contest 487",
+    "contest_date": "2026-12-05",
+    "statement_sha256": "ebf7b482bccba5b4dd20553f7f95608063984e041d2b79fda33e8fc8a075559d"
+  },
+  {
+    "task_id": "abc487_c",
+    "title": "C - Melonpan",
+    "summary": "高橋君は左上のマスから食べ始め、隣接した未食セルを順に選びつつ硬さが交互に増減する条件で右下のマスまでたどり着くために必要な最小のマス数を求める。",
+    "url": "https://atcoder.jp/contests/abc487/tasks/abc487_c?lang=ja",
+    "contest": "AtCoder Beginner Contest 487",
+    "contest_date": "2026-12-05",
+    "statement_sha256": "d4f3800166848dec74989d2439b31059c11dee0ce5d08688c15f7a1746f05d24"
+  },
+  {
+    "task_id": "abc487_d",
+    "title": "D - Two stamps",
+    "summary": "高橋君は最大2回の操作でベクトル (k^r, k^c) を選び、集合 S の全点を同じだけ平行移動させて黒く塗り、最終的に指定されたセル T がすべて黒くなりそれ以外のセルが白くなるようにしたい。",
+    "url": "https://atcoder.jp/contests/abc487/tasks/abc487_d?lang=ja",
+    "contest": "AtCoder Beginner Contest 487",
+    "contest_date": "2026-12-05",
+    "statement_sha256": "29e776f0ef228458e08aa7053044d3a1c8c593da278fad4d96b00d35374337e6"
+  }
+]
