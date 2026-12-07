@@ -20,6 +20,17 @@ npm run preview
 
 `dist/`に既存ページと`/pages/takahashi-actions.html`が出力されます。ローカルのAPIを使う場合は`VITE_API_URL=http://localhost:8000 npm run build`とします。
 
+Webのローカル開発では、`apps/site/`で次のコマンドを使います。APIの接続先を変えるときは開発サーバーを再起動してください。
+
+```sh
+npm run dev:local   # ローカルAPI（http://127.0.0.1:8000）
+npm run dev:server  # 公開API（https://actions-api.chokud.ai）
+```
+
+起動後は`http://127.0.0.1:5173/`を開きます。検索ページは`http://127.0.0.1:5173/pages/takahashi-actions.html`です。
+
+`npm run dev`もローカルAPIを使います。別のAPIに向ける場合は`API_PROXY_TARGET=https://example.com npm run dev`のように指定できます。開発中はViteが`/api`を指定先へ転送するため、API側のCORS設定を変える必要はありません。ローカルAPIを使うときは下記のComposeも起動してください。公開ビルドのAPI接続先は引き続き`VITE_API_URL`で指定します。
+
 GitHub Pagesの公開元を **GitHub Actions** に変更し、リポジトリ変数`ACTIONS_API_URL`に公開APIのHTTPSオリジンを設定してください。独自ドメイン`chokud.ai`はPages設定で維持してください。`main`へのpushでPagesが更新されます。
 
 ## 収集とAPI

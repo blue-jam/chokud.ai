@@ -4,7 +4,29 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   base: '/',
-  plugins: [react()],
+  publicDir: resolve(import.meta.dirname, 'legacy'),
+  plugins: [
+    react(),
+    {
+      name: 'legacy-index-routes',
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          const pathname = req.url?.split('?', 1)[0];
+          const indexPath = pathname === '/' ? '/index.html' : pathname === '/pages/' ? '/pages/index.html' : null;
+          if (indexPath) req.url = indexPath + req.url.slice(pathname.length);
+          next();
+        });
+      },
+    },
+  ],
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+    },
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/copy-static.mjs",
+    "dev:local": "API_PROXY_TARGET=http://127.0.0.1:8000 vite --host 127.0.0.1",
+    "dev:server": "API_PROXY_TARGET=https://actions-api.chokud.ai vite --host 127.0.0.1",
+    "build": "vite build",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
