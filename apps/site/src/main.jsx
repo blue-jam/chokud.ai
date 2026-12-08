@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 
@@ -17,6 +17,7 @@ function App() {
   const [result, setResult] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const resultsRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +39,24 @@ function App() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [query, mode, page]);
+
+  useLayoutEffect(() => {
+    const node = resultsRef.current;
+    let active = true;
+    const typeset = async () => {
+      const mathJax = window.MathJax;
+      if (!mathJax?.startup?.promise || loading || error) return;
+      await mathJax.startup.promise;
+      if (active && node.isConnected) await mathJax.typesetPromise([node]);
+    };
+    window.addEventListener('mathjax-ready', typeset);
+    typeset();
+    return () => {
+      active = false;
+      window.removeEventListener('mathjax-ready', typeset);
+      window.MathJax?.typesetClear?.([node]);
+    };
+  }, [result.items, loading, error]);
 
   function submit(event) {
     event.preventDefault();
@@ -66,12 +85,12 @@ function App() {
       {modes.map(([value, label]) => <button key={value} type="button" className={mode === value ? 'selected' : ''}
         aria-pressed={mode === value} onClick={() => { setMode(value); setPage(1); }}>{label}</button>)}
     </div>
-    <section aria-live="polite" aria-busy={loading}>
+    <section ref={resultsRef} aria-live="polite" aria-busy={loading}>
       <div className="result-heading"><h2>行動の記録</h2>{!loading && !error && <span>{result.total} 件</span>}</div>
       {loading && <p className="status">読み込み中…</p>}
       {error && <p className="status error" role="alert">{error}</p>}
       {!loading && !error && result.items.length === 0 && <p className="status">該当する行動はまだありません。</p>}
-      {!loading && !error && <div className="cards">{result.items.map((item) => <article className="card" key={item.task_id}>
+      {!loading && !error && <div className="cards">{result.items.map((item) => <article className="card" key={`${item.task_id}:${item.summary}`}>
         <div className="card-meta"><span>{item.contest_date}</span><span>{item.contest}</span></div>
         <h3>{item.summary}</h3>
         <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title || item.task_id} ↗</a>

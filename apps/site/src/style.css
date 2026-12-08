@@ -28,7 +28,8 @@ h1 span { color: #84e5a8; }
 .cards { display: grid; gap: 12px; }
 .card { border: 1px solid #2c4839; border-radius: 13px; background: #102019; padding: 20px 24px; }
 .card-meta { display: flex; gap: 12px; flex-wrap: wrap; color: #86a694; font-size: 12px; }
-.card h3 { margin: 15px 0; font-size: 19px; line-height: 1.6; font-weight: 650; }
+.card h3 { margin: 15px 0; font-size: 19px; line-height: 1.6; font-weight: 650; white-space: pre-line; }
+.card mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
 .card a { font-size: 13px; }
 .status { color: #aec5b5; padding: 30px 0; }
 .error { color: #ffb5a9; }

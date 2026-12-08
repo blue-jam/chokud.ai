@@ -56,6 +56,8 @@ def test_lm_studio_structured_summary():
         assert "1〜5文" in prompt
         assert "short_summary" in prompt
         assert "50字以内" in prompt
+        assert r"\( ... \)" in prompt
+        assert "数式やTeX記法を含めず" in prompt
         assert "Takahashi" in prompt
         assert "低橋" in prompt
         return httpx.Response(200, json={"choices": [{"message": {"content":
@@ -67,7 +69,7 @@ def test_lm_studio_structured_summary():
             "高橋君は400人いる。式典で長方形に並ぶ。", "式典で長方形に並ぶ400人の高橋くん")
 
 
-@pytest.mark.parametrize("short_summary", ["", "あ" * 51, "歩く\n高橋くん"])
+@pytest.mark.parametrize("short_summary", ["", "あ" * 51, "歩く\n高橋くん", r"\(N\)人の高橋くん"])
 def test_rejects_invalid_short_summary(short_summary):
     def respond(request):
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({
