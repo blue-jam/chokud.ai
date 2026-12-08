@@ -125,6 +125,40 @@ def test_run_sends_lm_studio_bearer_token(monkeypatch, tmp_path):
     collector.run(date(2025, 4, 1), date(2025, 4, 2), "http://localhost:1234/v1", "test", 5, 1, "secret-token")
 
 
+def test_run_skips_contest_when_tasks_return_404(monkeypatch, tmp_path, capsys):
+    data = tmp_path / "actions.json"
+    data.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(collector, "DATA", data)
+    requested = []
+
+    class FakeFetcher:
+        def __init__(self, delay):
+            pass
+
+        def get(self, url, max_age_seconds=None):
+            requested.append(url)
+            if "/archive?" in url:
+                return '''<table>
+                    <tr><td><time class="fixtime">2025-04-05 21:00:00+0900</time></td><td><a href="/contests/private">Private</a></td></tr>
+                    <tr><td><time class="fixtime">2025-04-05 21:00:00+0900</time></td><td><a href="/contests/public">Public</a></td></tr>
+                    </table>'''
+            if "/contests/private/tasks?" in url:
+                response = httpx.Response(404, request=httpx.Request("GET", url))
+                raise httpx.HTTPStatusError("Not Found", request=response.request, response=response)
+            if "/contests/public/tasks?" in url:
+                return '<table><tbody><tr><td><a href="/contests/public/tasks/public_a">A</a></td></tr></tbody></table>'
+            return '<h2>A</h2><div id="task-statement"><span class="lang-ja"><section><h3>問題文</h3><p>高橋君は歩く。</p></section></span></div>'
+
+    monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
+    monkeypatch.setattr(collector, "summarize", lambda *_: "高橋君は歩く。")
+
+    collector.run(date(2025, 4, 5), date(2025, 4, 5), "http://localhost:1234/v1", "test", 5, 1)
+
+    assert "/contests/public/tasks?lang=ja" in requested[2]
+    assert "問題一覧が404のためスキップ" in capsys.readouterr().out
+    assert json.loads(data.read_text(encoding="utf-8"))[0]["task_id"] == "public_a"
+
+
 @pytest.mark.parametrize("name", ["高橋君", "Takahashi", "低橋"])
 def test_run_reports_discovery_and_processing(monkeypatch, tmp_path, capsys, name):
     data = tmp_path / "actions.json"

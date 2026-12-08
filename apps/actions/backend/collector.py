@@ -221,7 +221,13 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
         last_report = now
 
     for contest_number, (starts, contest_url, contest_title) in enumerate(selected, 1):
-        tasks = list(task_links(fetcher.get(contest_url + "/tasks?lang=ja")))
+        try:
+            tasks = list(task_links(fetcher.get(contest_url + "/tasks?lang=ja")))
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 404:
+                raise
+            log(f"[{contest_number}/{len(selected)} コンテスト] {contest_title} ({starts})、問題一覧が404のためスキップ")
+            continue
         log(f"[{contest_number}/{len(selected)} コンテスト] {contest_title} ({starts})、{len(tasks)} 問")
         for task_number, (task_id, task_url) in enumerate(tasks, 1):
             counts["checked"] += 1
