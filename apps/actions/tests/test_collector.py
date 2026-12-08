@@ -53,11 +53,14 @@ def test_lm_studio_structured_summary():
         assert b'"json_schema"' in request.content
         prompt = json.loads(request.content)["messages"][0]["content"]
         assert "400人" in prompt
-        assert "1〜5文" in prompt
+        assert "3〜5文" in prompt
         assert "short_summary" in prompt
         assert "50字以内" in prompt
         assert r"\( ... \)" in prompt
+        assert r"\(A\) インチ、\(B\) cm" in prompt
+        assert r"\(A_i+B_i\le K\)" in prompt
         assert "数式やTeX記法を含めず" in prompt
+        assert "アメリカン高橋君とブラジリアン高橋君の身長比べ" in prompt
         assert "Takahashi" in prompt
         assert "低橋" in prompt
         return httpx.Response(200, json={"choices": [{"message": {"content":
@@ -67,6 +70,55 @@ def test_lm_studio_structured_summary():
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         assert summarize(client, "http://localhost:1234/v1", "test-model", "高橋君は400人いる。") == (
             "高橋君は400人いる。式典で長方形に並ぶ。", "式典で長方形に並ぶ400人の高橋くん")
+
+
+def test_preserves_tex_and_distinctive_names_in_lm_response():
+    summary = r"アメリカン高橋君は\(A\) インチ、ブラジリアン高橋君は\(B\) cmの身長である。"
+    short_summary = "アメリカン高橋君とブラジリアン高橋君の身長比べ"
+
+    def respond(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({
+            "has_context": True, "summary": summary, "short_summary": short_summary,
+        })}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        assert summarize(client, "http://localhost:1234/v1", "test-model", "高橋君の身長") == (
+            summary, short_summary)
+
+
+def test_wraps_unmarked_math_without_touching_existing_tex():
+    assert collector.format_summary_math(r"高橋君はA_i+B_i≤Kを調べ、\(N\) 個を数える。") == (
+        r"高橋君は\(A_i+B_i\le K\)を調べ、\(N\) 個を数える。")
+    assert collector.format_summary_math("身長は A インチと B cmである。") == (
+        r"身長は \(A\) インチと \(B\) cmである。")
+    assert collector.format_summary_math(r"身長は \textbf{\\(A\\)} インチと \textbf{2.54} cm。") == (
+        r"身長は \(A\) インチと 2.54 cm。")
+    assert collector.format_summary_math(
+        r'身長は\textbf{\\"\\(A\\)\\"}インチ。\\(\\displaystyle 1\\text{inch}=2.54\\text{cm}\\)'
+    ) == r'身長は"\(A\)"インチ。\(\displaystyle 1\text{inch}=2.54\text{cm}\)'
+
+
+def test_repairs_missing_distinctive_names():
+    calls = []
+    names = "アメリカン高橋君とブラジリアン高橋君"
+
+    def respond(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 1:
+            result = {"has_context": True, "summary": "アメリカンエイリアン高橋君はAインチ。",
+                      "short_summary": "高橋君たちの身長比べ"}
+        else:
+            result = {"has_context": True, "summary": f"{names}はAインチとBcmの身長を比べる。",
+                      "short_summary": f"{names}の身長比べ"}
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(result)}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        summary, short_summary = summarize(client, "http://localhost:1234/v1", "test-model",
+                                           "アメリカン高橋君はAインチ、ブラジリアン高橋君はBcm。")
+    assert len(calls) == 2
+    assert r"\(A\)インチ" in summary
+    assert r"\(B\)cm" in summary
+    assert short_summary == f"{names}の身長比べ"
 
 
 @pytest.mark.parametrize("short_summary", ["", "あ" * 51, "歩く\n高橋くん", r"\(N\)人の高橋くん"])
@@ -237,3 +289,42 @@ def test_run_refreshes_old_prompt_summaries(monkeypatch, tmp_path):
     assert row["short_summary"] == "400人いる高橋くん"
     assert row["summary_prompt_sha256"] == collector.SUMMARY_PROMPT_SHA256
     assert row["summarized_on"]
+
+
+@pytest.mark.parametrize("failures, expected_attempts, saved", [(2, 3, True), (4, 4, False)])
+def test_run_retries_failed_summaries(monkeypatch, tmp_path, capsys, failures, expected_attempts, saved):
+    data = tmp_path / "actions.json"
+    data.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(collector, "DATA", data)
+    sleeps = []
+    monkeypatch.setattr(collector.time, "sleep", sleeps.append)
+
+    class FakeFetcher:
+        def __init__(self, delay):
+            pass
+
+        def get(self, url, max_age_seconds=None):
+            if "/archive?" in url:
+                return '<tr><td><time class="fixtime">2025-04-05 21:00:00+0900</time></td><td><a href="/contests/abc400">ABC 400</a></td></tr>'
+            if url.endswith("/tasks?lang=ja"):
+                return '<table><tbody><tr><td><a href="/contests/abc400/tasks/abc400_a">A</a></td></tr></tbody></table>'
+            return '<h2>A</h2><div id="task-statement"><span class="lang-ja"><section><h3>問題文</h3><p>高橋君は歩く。</p></section></span></div>'
+
+    attempts = []
+
+    def fake_summarize(*_):
+        attempts.append(1)
+        if len(attempts) <= failures:
+            raise ValueError("Invalid LM Studio response")
+        return "高橋君は歩く。", "歩く高橋くん"
+
+    monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
+    monkeypatch.setattr(collector, "summarize", fake_summarize)
+    collector.run(date(2025, 4, 5), date(2025, 4, 5), "http://localhost:1234/v1", "test", 5, 1)
+
+    assert len(attempts) == expected_attempts
+    assert sleeps == [2 ** attempt for attempt in range(expected_attempts - 1)]
+    assert bool(json.loads(data.read_text(encoding="utf-8"))) is saved
+    output = capsys.readouterr().out
+    assert output.count("再試行") == expected_attempts - 1
+    assert ("失敗 1" in output) is (not saved)
