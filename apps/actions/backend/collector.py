@@ -11,6 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -59,7 +60,6 @@ MATH_PROMPT = (
 SUMMARY_PROMPT_SHA256 = hashlib.sha256((SUMMARY_PROMPT + "\n" + MATH_PROMPT).encode()).hexdigest()
 SUMMARY_MAX_RETRIES = 3
 SUMMARY_CONCURRENCY = 4
-MODEL_TTL_SECONDS = 60 * 60
 DISTINCTIVE_NAME = re.compile(r"[ァ-ヶー]{2,}高橋(?:くん|君|さん)?")
 
 
@@ -88,19 +88,43 @@ def load_env_file() -> dict[str, str]:
 
 
 def load_models(base_url: str, model: str, math_model: str | None) -> tuple[str, str]:
-    """Load both models before collection, with a 60-minute idle TTL."""
+    """Load tagged model instances that remain available until explicitly unloaded."""
     import lmstudio
 
+    with lmstudio.Client(api_host=lm_host(base_url)) as client:
+        summary = f"takahashi-summary-{uuid4().hex}"
+        client.llm.load_new_instance(model, instance_identifier=summary, ttl=None)
+        if not math_model or math_model == model:
+            return summary, summary
+        math = f"takahashi-math-{uuid4().hex}"
+        try:
+            client.llm.load_new_instance(math_model, instance_identifier=math, ttl=None)
+        except BaseException:
+            client.llm.unload(summary)
+            raise
+        return summary, math
+
+
+def lm_host(base_url: str) -> str:
     parsed = urlparse(base_url)
     if not parsed.hostname or not parsed.port:
         raise ValueError("LM Studio URL must include a host and port")
-    host = f"{parsed.hostname}:{parsed.port}"
-    with lmstudio.Client(api_host=host) as client:
-        summary = client.llm.load_new_instance(model, ttl=MODEL_TTL_SECONDS).get_info().identifier
-        if not math_model or math_model == model:
-            return summary, summary
-        math = client.llm.load_new_instance(math_model, ttl=MODEL_TTL_SECONDS).get_info().identifier
-        return summary, math
+    return f"{parsed.hostname}:{parsed.port}"
+
+
+def unload_models(base_url: str, *identifiers: str) -> None:
+    """Unload only the instances created for this collection run."""
+    import lmstudio
+
+    with lmstudio.Client(api_host=lm_host(base_url)) as client:
+        errors = []
+        for identifier in dict.fromkeys(identifiers):
+            try:
+                client.llm.unload(identifier)
+            except Exception as exc:
+                errors.append(exc)
+        if errors:
+            raise ExceptionGroup("Failed to unload LM Studio models", errors)
 
 
 def allowed_url(url: str) -> bool:
@@ -298,7 +322,18 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
     log(f"開始: {start}〜{end} (JST)、リクエスト間隔 {delay} 秒")
     log("LM Studio のモデルを読み込み中")
     loaded_model, loaded_math_model = load_models(lm_url, model, math_model)
-    log("LM Studio のモデル読み込み完了 (アイドル TTL 60 分)")
+    log("LM Studio のモデル読み込み完了")
+    try:
+        _collect(start, end, lm_url, loaded_model, loaded_math_model, delay,
+                 max_pages, bearer_token, log)
+    finally:
+        unload_models(lm_url, loaded_model, loaded_math_model)
+        log("LM Studio のモデルをアンロードしました")
+
+
+def _collect(start: date, end: date, lm_url: str, loaded_model: str,
+             loaded_math_model: str, delay: float, max_pages: int | None,
+             bearer_token: str | None, log) -> None:
     fetcher = Fetcher(delay)
     existing = {row["task_id"]: {key: value for key, value in row.items() if key != "model"}
                 for row in json.loads(DATA.read_text(encoding="utf-8"))}
@@ -319,6 +354,7 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
     log(f"一覧探索完了: 対象 {len(selected)} コンテスト、登録済み {len(existing)} 問題")
     counts = {"checked": 0, "existing": 0, "no_statement": 0, "no_name": 0,
               "no_context": 0, "failed": 0, "added": 0, "updated": 0}
+    failed_tasks = []
     last_report = time.monotonic()
 
     def report(label: str, contest_number: int, total_contests: int,
@@ -345,6 +381,7 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
             for attempt, error in enumerate(errors):
                 if attempt == SUMMARY_MAX_RETRIES:
                     counts["failed"] += 1
+                    failed_tasks.append((starts, task_id, title, task_url))
                     label = f"{task_id}: 要約失敗 ({error})"
                 else:
                     label = f"{task_id}: 要約失敗 ({error})、再試行 {attempt + 1}/{SUMMARY_MAX_RETRIES}"
@@ -412,6 +449,10 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
             while pending:
                 collect_finished(block=True)
     log(f"完了: {counts['checked']} 問確認、{counts['added']} 件追加、{counts['updated']} 件更新、合計 {len(existing)} 件登録")
+    if failed_tasks:
+        log(f"失敗した問題 ({len(failed_tasks)} 件):")
+        for starts, task_id, title, task_url in sorted(failed_tasks):
+            log(f"  {starts.isoformat()} | {task_id} | {title} | {task_url}")
 
 
 def main():

@@ -11,22 +11,18 @@ from backend import collector
 from backend.collector import archive_contests, statement, summarize, task_links
 
 REAL_LOAD_MODELS = collector.load_models
+REAL_UNLOAD_MODELS = collector.unload_models
 
 
 @pytest.fixture(autouse=True)
 def stub_model_loading(monkeypatch):
     monkeypatch.setattr(collector, "load_models", lambda _url, model, math: (model, math or model))
+    monkeypatch.setattr(collector, "unload_models", lambda *_: None)
 
 
-def test_load_models_sets_idle_ttl_without_unloading(monkeypatch):
-    calls = []
-
-    class FakeModel:
-        def __init__(self, name):
-            self.name = name
-
-        def get_info(self):
-            return type("Info", (), {"identifier": self.name + "-loaded"})()
+def test_load_models_tags_instances_without_ttl_and_unloads_them(monkeypatch):
+    loaded = []
+    unloaded = []
 
     class FakeClient:
         def __init__(self, api_host):
@@ -39,18 +35,83 @@ def test_load_models_sets_idle_ttl_without_unloading(monkeypatch):
         def __exit__(self, *_):
             pass
 
-        def load_new_instance(self, name, ttl):
-            calls.append((name, ttl))
-            return FakeModel(name)
+        def load_new_instance(self, name, *, instance_identifier, ttl):
+            loaded.append((name, instance_identifier, ttl))
+
+        def unload(self, identifier):
+            unloaded.append(identifier)
 
     monkeypatch.setitem(sys.modules, "lmstudio", type("FakeSDK", (), {"Client": FakeClient}))
-    assert REAL_LOAD_MODELS("http://localhost:1234/v1", "summary", "math") == (
-        "summary-loaded", "math-loaded")
-    assert calls == [("summary", 3600), ("math", 3600)]
-    calls.clear()
-    assert REAL_LOAD_MODELS("http://localhost:1234/v1", "summary", "summary") == (
-        "summary-loaded", "summary-loaded")
-    assert calls == [("summary", 3600)]
+    summary, math = REAL_LOAD_MODELS("http://localhost:1234/v1", "summary", "math")
+    assert summary.startswith("takahashi-summary-")
+    assert math.startswith("takahashi-math-")
+    assert summary != math
+    assert loaded == [("summary", summary, None), ("math", math, None)]
+    REAL_UNLOAD_MODELS("http://localhost:1234/v1", summary, math)
+    assert unloaded == [summary, math]
+    loaded.clear()
+    unloaded.clear()
+    summary, same_model = REAL_LOAD_MODELS("http://localhost:1234/v1", "summary", "summary")
+    assert same_model == summary
+    assert loaded == [("summary", summary, None)]
+    REAL_UNLOAD_MODELS("http://localhost:1234/v1", summary, same_model)
+    assert unloaded == [summary]
+
+
+def test_load_models_unloads_summary_if_math_load_fails(monkeypatch):
+    unloaded = []
+
+    class FakeClient:
+        def __init__(self, api_host):
+            self.llm = self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def load_new_instance(self, name, *, instance_identifier, ttl):
+            if name == "math":
+                raise RuntimeError("math load failed")
+            self.summary = instance_identifier
+
+        def unload(self, identifier):
+            unloaded.append(identifier)
+            assert identifier == self.summary
+
+    monkeypatch.setitem(sys.modules, "lmstudio", type("FakeSDK", (), {"Client": FakeClient}))
+    with pytest.raises(RuntimeError, match="math load failed"):
+        REAL_LOAD_MODELS("http://localhost:1234/v1", "summary", "math")
+    assert len(unloaded) == 1
+    assert unloaded[0].startswith("takahashi-summary-")
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_run_unloads_models_on_completion_or_error(monkeypatch, tmp_path, fail):
+    data = tmp_path / "actions.json"
+    data.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(collector, "DATA", data)
+    monkeypatch.setattr(collector, "load_models", lambda *_: ("takahashi-summary", "takahashi-math"))
+    unloaded = []
+    monkeypatch.setattr(collector, "unload_models", lambda *args: unloaded.append(args))
+
+    class FakeFetcher:
+        def __init__(self, delay):
+            pass
+
+        def get(self, url, max_age_seconds=None):
+            if fail:
+                raise RuntimeError("fetch failed")
+            return ""
+
+    monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
+    if fail:
+        with pytest.raises(RuntimeError, match="fetch failed"):
+            collector.run(date(2025, 4, 1), date(2025, 4, 2), "http://localhost:1234/v1", "model", 5, 1)
+    else:
+        collector.run(date(2025, 4, 1), date(2025, 4, 2), "http://localhost:1234/v1", "model", 5, 1)
+    assert unloaded == [("http://localhost:1234/v1", "takahashi-summary", "takahashi-math")]
 
 
 def test_parses_archive_tasks_and_only_japanese_statement():
@@ -417,6 +478,9 @@ def test_run_retries_failed_summaries(monkeypatch, tmp_path, capsys, failures, e
     output = capsys.readouterr().out
     assert output.count("再試行") == expected_attempts - 1
     assert ("失敗 1" in output) is (not saved)
+    assert ("失敗した問題 (1 件):" in output) is (not saved)
+    assert ("2025-04-05 | abc400_a | A | https://atcoder.jp/contests/abc400/tasks/abc400_a?lang=ja"
+            in output) is (not saved)
 
 
 def test_run_summarizes_four_tasks_at_once(monkeypatch, tmp_path):

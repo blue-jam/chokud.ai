@@ -35,7 +35,7 @@ GitHub Pagesの公開元を **GitHub Actions** に変更し、リポジトリ変
 
 ## 収集とAPI
 
-Python依存関係には`uv`を使います。LM Studioのローカルサーバーを起動してから実行します。collectorは開始時に要約用と数式整形用のモデルを読み込み、アイドルTTLを60分に設定します。数式整形ではthinkingをオフにします。
+Python依存関係には`uv`を使います。LM Studioのローカルサーバーを起動してから実行します。collectorは開始時に要約用と数式整形用のモデルを`takahashi-`で始まる専用インスタンスとして読み込み、TTLを設定せず、処理の終了時にアンロードします。数式整形ではthinkingをオフにします。
 `apps/actions/.env.example`を`apps/actions/.env`にコピーし、`LM_STUDIO_MODEL`に要約用モデルのIDを設定します。数式整形に別のモデルを使う場合は`LM_STUDIO_MATH_MODEL`にそのIDを設定します。空欄なら要約用モデルを使います。接続先は`LM_STUDIO_URL`、Bearerトークンは`LM_STUDIO_BEARER_TOKEN`で設定できます。トークンが不要なら空欄にしてください。環境変数は`.env`より優先され、`--lm-url`と`--model`は各設定より優先されます。
 
 ```sh
