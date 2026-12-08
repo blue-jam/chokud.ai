@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import time
 from datetime import date, datetime
@@ -23,6 +24,7 @@ NAME = re.compile(
 )
 DATA = Path(__file__).resolve().parents[1] / "data" / "actions.json"
 CACHE = Path(__file__).resolve().parents[1] / ".cache" / "atcoder"
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 SUMMARY_PROMPT = (
     "AtCoderの問題文から、高橋くん（高橋君・高橋さん・Takahashi・低橋などの"
     "英語表記や名前をもじった表記を含む）について書かれた状況、状態、"
@@ -39,6 +41,25 @@ SUMMARY_PROMPT_SHA256 = hashlib.sha256(SUMMARY_PROMPT.encode()).hexdigest()
 
 def parse_date(value: str) -> date:
     return date.fromisoformat(value)
+
+
+def load_env_file() -> dict[str, str]:
+    """Read collector settings from apps/actions/.env without changing process environment."""
+    if not ENV_FILE.exists():
+        return {}
+    settings = {}
+    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if key not in {"LM_STUDIO_URL", "LM_STUDIO_BEARER_TOKEN", "LM_STUDIO_MODEL"}:
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        settings[key] = value
+    return settings
 
 
 def allowed_url(url: str) -> bool:
@@ -148,7 +169,8 @@ def summarize(client: httpx.Client, base_url: str, model: str, body: str) -> str
     return summary if result["has_context"] else None
 
 
-def run(start: date, end: date, lm_url: str, model: str, delay: float, max_pages: int | None):
+def run(start: date, end: date, lm_url: str, model: str, delay: float,
+        max_pages: int | None, bearer_token: str | None = None):
     if start > end:
         raise ValueError("start must be on or before end")
     if max_pages is not None and max_pages < 1:
@@ -166,7 +188,7 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float, max_pages
     existing = {row["task_id"]: {key: value for key, value in row.items() if key != "model"}
                 for row in json.loads(DATA.read_text(encoding="utf-8"))}
     seen = set()
-    lm = httpx.Client()
+    lm = httpx.Client(headers={"Authorization": f"Bearer {bearer_token}"} if bearer_token else None)
     selected = []
     for page in range(1, (max_pages or 10000) + 1):
         archive = fetcher.get(f"{BASE}/contests/archive?lang=ja&page={page}", max_age_seconds=3600)
@@ -244,15 +266,20 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float, max_pages
 
 
 def main():
+    env = load_env_file()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", type=parse_date, required=True, help="Inclusive YYYY-MM-DD (JST)")
     parser.add_argument("--end", type=parse_date, required=True, help="Inclusive YYYY-MM-DD (JST)")
-    parser.add_argument("--lm-url", default="http://localhost:1234/v1")
-    parser.add_argument("--model", required=True, help="Loaded LM Studio chat model ID")
+    parser.add_argument("--lm-url", default=os.environ.get("LM_STUDIO_URL", env.get("LM_STUDIO_URL", "http://localhost:1234/v1")))
+    parser.add_argument("--model", default=os.environ.get("LM_STUDIO_MODEL", env.get("LM_STUDIO_MODEL")),
+                        help="Loaded LM Studio chat model ID (or LM_STUDIO_MODEL in .env)")
     parser.add_argument("--delay", type=float, default=5.0)
     parser.add_argument("--max-pages", type=int, help="Optional archive page limit for a trial run")
     args = parser.parse_args()
-    run(args.start, args.end, args.lm_url, args.model, args.delay, args.max_pages)
+    if not args.model:
+        parser.error("specify --model or set LM_STUDIO_MODEL in apps/actions/.env")
+    bearer_token = os.environ.get("LM_STUDIO_BEARER_TOKEN", env.get("LM_STUDIO_BEARER_TOKEN"))
+    run(args.start, args.end, args.lm_url, args.model, args.delay, args.max_pages, bearer_token)
 
 
 if __name__ == "__main__":

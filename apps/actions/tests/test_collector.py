@@ -1,5 +1,6 @@
 from datetime import date, datetime
 import json
+import sys
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -59,6 +60,68 @@ def test_lm_studio_structured_summary():
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         assert summarize(client, "http://localhost:1234/v1", "test-model", "高橋君は400人いる。") == "高橋君は400人いる。式典で長方形に並ぶ。"
+
+
+def test_main_reads_lm_studio_settings_from_env_file(monkeypatch, tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text('LM_STUDIO_URL="http://localhost:2345/v1"\nLM_STUDIO_BEARER_TOKEN=secret-token\nLM_STUDIO_MODEL=file-model\n', encoding="utf-8")
+    monkeypatch.setattr(collector, "ENV_FILE", env_file)
+    monkeypatch.delenv("LM_STUDIO_URL", raising=False)
+    monkeypatch.delenv("LM_STUDIO_BEARER_TOKEN", raising=False)
+    monkeypatch.delenv("LM_STUDIO_MODEL", raising=False)
+    monkeypatch.setattr(sys, "argv", ["collector", "--start", "2025-04-01", "--end", "2025-04-02"])
+    calls = []
+    monkeypatch.setattr(collector, "run", lambda *args: calls.append(args))
+
+    collector.main()
+
+    assert calls[0][2] == "http://localhost:2345/v1"
+    assert calls[0][3] == "file-model"
+    assert calls[0][-1] == "secret-token"
+
+
+def test_main_prefers_environment_and_cli_over_env_file(monkeypatch, tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("LM_STUDIO_URL=http://file:1234/v1\nLM_STUDIO_BEARER_TOKEN=file-token\nLM_STUDIO_MODEL=file-model\n", encoding="utf-8")
+    monkeypatch.setattr(collector, "ENV_FILE", env_file)
+    monkeypatch.setenv("LM_STUDIO_URL", "http://environment:1234/v1")
+    monkeypatch.setenv("LM_STUDIO_BEARER_TOKEN", "environment-token")
+    monkeypatch.setenv("LM_STUDIO_MODEL", "environment-model")
+    monkeypatch.setattr(sys, "argv", ["collector", "--start", "2025-04-01", "--end", "2025-04-02",
+                                           "--model", "test", "--lm-url", "http://cli:1234/v1"])
+    calls = []
+    monkeypatch.setattr(collector, "run", lambda *args: calls.append(args))
+
+    collector.main()
+
+    assert calls[0][2] == "http://cli:1234/v1"
+    assert calls[0][3] == "test"
+    assert calls[0][-1] == "environment-token"
+
+    monkeypatch.setattr(sys, "argv", ["collector", "--start", "2025-04-01", "--end", "2025-04-02"])
+    collector.main()
+    assert calls[1][3] == "environment-model"
+
+
+def test_run_sends_lm_studio_bearer_token(monkeypatch, tmp_path):
+    data = tmp_path / "actions.json"
+    data.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(collector, "DATA", data)
+
+    class FakeFetcher:
+        def __init__(self, delay):
+            pass
+
+        def get(self, url, max_age_seconds=None):
+            return ""
+
+    class FakeClient:
+        def __init__(self, headers=None):
+            assert headers == {"Authorization": "Bearer secret-token"}
+
+    monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
+    monkeypatch.setattr(collector.httpx, "Client", FakeClient)
+    collector.run(date(2025, 4, 1), date(2025, 4, 2), "http://localhost:1234/v1", "test", 5, 1, "secret-token")
 
 
 @pytest.mark.parametrize("name", ["高橋君", "Takahashi", "低橋"])

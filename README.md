@@ -36,11 +36,12 @@ GitHub Pagesの公開元を **GitHub Actions** に変更し、リポジトリ変
 ## 収集とAPI
 
 Python依存関係には`uv`を使います。LM Studioでチャットモデルを読み込み、ローカルサーバーを起動してから実行します。
+`apps/actions/.env.example`を`apps/actions/.env`にコピーし、`LM_STUDIO_MODEL`に読み込んだモデルのIDを設定します。接続先は`LM_STUDIO_URL`、Bearerトークンは`LM_STUDIO_BEARER_TOKEN`で設定できます。トークンが不要なら空欄にしてください。環境変数は`.env`より優先され、`--lm-url`と`--model`は各設定より優先されます。
 
 ```sh
 cd apps/actions
 uv sync --frozen
-uv run --frozen python -m backend.collector --start 2025-04-01 --end 2025-04-30 --model YOUR_MODEL_ID
+uv run --frozen python -m backend.collector --start 2025-04-01 --end 2025-04-30
 ```
 
 指定期間はコンテスト開始日の日本時間で両端を含みます。CLIは過去コンテスト全種別を調べ、問題IDで重複排除します。一覧探索中はページごとの対象数、処理中はコンテスト・問題の位置と追加・更新・スキップ・失敗件数、最後に合計を表示します。AtCoderへのアクセスは1本ずつ、5秒以上の間隔を空け、HTMLを`.cache/atcoder/`へ保存します。日本語の問題文がない場合は英語の問題文を使い、Takahashiや低橋などの表記も対象にします。試行時には`--max-pages 1`を指定できます。要約は高橋くんの状況や行動を最大5文で記述し、`summarized_on`（日本時間の日付）と`summary_prompt_sha256`とともに`apps/actions/data/actions.json`へ逐次保存されます。同じ期間で再実行すると、プロンプトの識別子がない、または現在の識別子と異なる既存の要約も更新されます。内容を確認して`main`へ反映してください。問題文はGit管理しません。
