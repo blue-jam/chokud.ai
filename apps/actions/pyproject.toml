@@ -6,6 +6,7 @@ dependencies = [
   "beautifulsoup4==4.13.5",
   "fastapi==0.121.0",
   "httpx==0.28.1",
+  "lmstudio==1.5.0",
   "numpy==2.3.4",
   "sentence-transformers==5.1.2",
   "uvicorn==0.38.0",
