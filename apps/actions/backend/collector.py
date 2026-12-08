@@ -123,10 +123,12 @@ def archive_contests(html: str):
 
 def task_links(html: str):
     soup = BeautifulSoup(html, "html.parser")
+    seen = set()
     for link in soup.select('table tbody a[href*="/tasks/"]'):
         path = urlparse(link["href"]).path
         match = re.fullmatch(r"/contests/[^/]+/tasks/([^/]+)", path)
-        if match:
+        if match and match.group(1) not in seen:
+            seen.add(match.group(1))
             yield match.group(1), urljoin(BASE, path + "?lang=ja")
 
 

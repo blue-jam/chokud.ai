@@ -15,7 +15,8 @@ def test_parses_archive_tasks_and_only_japanese_statement():
     <td><a href="/contests/abc400">ABC 400</a></td></tr></table>'''
     assert list(archive_contests(archive)) == [(date(2025, 4, 5),
                                                   "https://atcoder.jp/contests/abc400", "ABC 400")]
-    tasks = '<table><tbody><tr><td><a href="/contests/abc400/tasks/abc400_d">D</a></td></tr></tbody></table>'
+    tasks = '''<table><tbody><tr><td><a href="/contests/abc400/tasks/abc400_d">D</a></td>
+    <td><a href="/contests/abc400/tasks/abc400_d">Wall Breaker</a></td></tr></tbody></table>'''
     assert list(task_links(tasks)) == [("abc400_d", "https://atcoder.jp/contests/abc400/tasks/abc400_d?lang=ja")]
     html = '''<h2>D - Wall Breaker</h2><div id="task-statement"><span class="lang-ja">
     <section><h3>問題文</h3><p>高橋君はウナギを買いに行きます。</p></section>
