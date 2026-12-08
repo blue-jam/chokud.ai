@@ -54,13 +54,29 @@ def test_lm_studio_structured_summary():
         prompt = json.loads(request.content)["messages"][0]["content"]
         assert "400人" in prompt
         assert "1〜5文" in prompt
+        assert "short_summary" in prompt
+        assert "50字以内" in prompt
         assert "Takahashi" in prompt
         assert "低橋" in prompt
         return httpx.Response(200, json={"choices": [{"message": {"content":
-            '{"has_context":true,"summary":"高橋君は400人いる。式典で長方形に並ぶ。"}'}}]})
+            '{"has_context":true,"summary":"高橋君は400人いる。式典で長方形に並ぶ。",'
+            '"short_summary":"式典で長方形に並ぶ400人の高橋くん"}'}}]})
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
-        assert summarize(client, "http://localhost:1234/v1", "test-model", "高橋君は400人いる。") == "高橋君は400人いる。式典で長方形に並ぶ。"
+        assert summarize(client, "http://localhost:1234/v1", "test-model", "高橋君は400人いる。") == (
+            "高橋君は400人いる。式典で長方形に並ぶ。", "式典で長方形に並ぶ400人の高橋くん")
+
+
+@pytest.mark.parametrize("short_summary", ["", "あ" * 51, "歩く\n高橋くん"])
+def test_rejects_invalid_short_summary(short_summary):
+    def respond(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({
+            "has_context": True, "summary": "高橋くんは歩く。", "short_summary": short_summary,
+        })}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        with pytest.raises(ValueError, match="short_summary"):
+            summarize(client, "http://localhost:1234/v1", "test-model", "高橋くんは歩く。")
 
 
 def test_main_reads_lm_studio_settings_from_env_file(monkeypatch, tmp_path):
@@ -150,13 +166,14 @@ def test_run_skips_contest_when_tasks_return_404(monkeypatch, tmp_path, capsys):
             return '<h2>A</h2><div id="task-statement"><span class="lang-ja"><section><h3>問題文</h3><p>高橋君は歩く。</p></section></span></div>'
 
     monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
-    monkeypatch.setattr(collector, "summarize", lambda *_: "高橋君は歩く。")
+    monkeypatch.setattr(collector, "summarize", lambda *_: ("高橋君は歩く。", "歩く高橋くん"))
 
     collector.run(date(2025, 4, 5), date(2025, 4, 5), "http://localhost:1234/v1", "test", 5, 1)
 
     assert "/contests/public/tasks?lang=ja" in requested[2]
     assert "問題一覧が404のためスキップ" in capsys.readouterr().out
     assert json.loads(data.read_text(encoding="utf-8"))[0]["task_id"] == "public_a"
+    assert json.loads(data.read_text(encoding="utf-8"))[0]["short_summary"] == "歩く高橋くん"
 
 
 @pytest.mark.parametrize("name", ["高橋君", "Takahashi", "低橋"])
@@ -177,7 +194,7 @@ def test_run_reports_discovery_and_processing(monkeypatch, tmp_path, capsys, nam
             return f'<h2>D - Wall</h2><div id="task-statement"><span class="lang-ja"><section><h3>問題文</h3><p>{name}はウナギを買いに行く。</p></section></span></div>'
 
     monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
-    monkeypatch.setattr(collector, "summarize", lambda *_: "高橋君はウナギを買いに行く。")
+    monkeypatch.setattr(collector, "summarize", lambda *_: ("高橋君はウナギを買いに行く。", "ウナギを買いに行く高橋くん"))
     collector.run(date(2025, 4, 5), date(2025, 4, 5), "http://localhost:1234/v1", "test", 5, 1)
     output = capsys.readouterr().out
     assert "一覧 1 ページ" in output
@@ -189,6 +206,7 @@ def test_run_reports_discovery_and_processing(monkeypatch, tmp_path, capsys, nam
     added = next(row for row in rows if row["task_id"] == "abc400_d")
     assert added["summarized_on"] == datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat()
     assert added["summary_prompt_sha256"] == collector.SUMMARY_PROMPT_SHA256
+    assert added["short_summary"] == "ウナギを買いに行く高橋くん"
 
 
 def test_run_refreshes_old_prompt_summaries(monkeypatch, tmp_path):
@@ -210,9 +228,10 @@ def test_run_refreshes_old_prompt_summaries(monkeypatch, tmp_path):
             return '<h2>A - Party</h2><div id="task-statement"><span class="lang-ja"><section><h3>問題文</h3><p>高橋君が400人います。</p></section></span></div>'
 
     monkeypatch.setattr(collector, "Fetcher", FakeFetcher)
-    monkeypatch.setattr(collector, "summarize", lambda *_: "高橋君が400人いる。")
+    monkeypatch.setattr(collector, "summarize", lambda *_: ("高橋君が400人いる。", "400人いる高橋くん"))
     collector.run(date(2025, 4, 5), date(2025, 4, 5), "http://localhost:1234/v1", "test", 5, 1)
     row = json.loads(data.read_text(encoding="utf-8"))[0]
     assert row["summary"] == "高橋君が400人いる。"
+    assert row["short_summary"] == "400人いる高橋くん"
     assert row["summary_prompt_sha256"] == collector.SUMMARY_PROMPT_SHA256
     assert row["summarized_on"]
