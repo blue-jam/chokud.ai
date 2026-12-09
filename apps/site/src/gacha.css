@@ -27,7 +27,10 @@ h1 { margin: 12px 0 20px; font-size: clamp(42px, 9vw, 72px); letter-spacing: -.0
 .draw-contest { margin-top: 32px; color: #b2c8b6; font-size: 13px; }
 .draw-card h2 { margin: 8px 0 20px; font-size: clamp(24px, 6vw, 35px); line-height: 1.4; }
 .draw-summary { white-space: pre-line; line-height: 1.8; color: #e4eee3; }
-.draw-card > a { display: inline-block; margin-top: 24px; }
+.draw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 24px; }
+.share-button { display: inline-block; padding: 10px 16px; border: 1px solid #a5edbc; border-radius: 10px; color: #e1f4df; font-weight: 700; text-decoration: none; }
+.share-button:hover { background: #2b4a34; }
+.share-button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .draw-placeholder { border: 1px dashed #47614d; border-radius: 20px; padding: 80px 24px; text-align: center; color: #98ae9d; }
 .gacha-note { margin-top: 36px; color: #94a99b; font-size: 13px; line-height: 1.8; }
 @keyframes appear { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }

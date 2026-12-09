@@ -5,6 +5,14 @@ import './gacha.css';
 
 const rarityNames = { normal: 'ノーマル', rare: 'レア', sr: 'SR', ssr: 'SSR' };
 
+function shareUrl(card) {
+  const text = `高橋くんガチャで【${rarityNames[card.rarity]}】${card.title} を引きました！`;
+  const url = new URL('https://twitter.com/intent/tweet');
+  url.searchParams.set('text', text);
+  url.searchParams.set('url', window.location.href);
+  return url.toString();
+}
+
 function App() {
   const [catalog, setCatalog] = useState(null);
   const [loadState, setLoadState] = useState('loading');
@@ -50,11 +58,14 @@ function App() {
     <section className="draw-result" aria-live="polite" aria-atomic="true">
       {drawn ? <article className="draw-card" key={`${drawn.task_id}-${count}`}>
         <p className="draw-label">引いたカード</p>
-        {drawn.rarity && <p className={`draw-rarity rarity-${drawn.rarity}`}>{rarityNames[drawn.rarity]}</p>}
+        <p className={`draw-rarity rarity-${drawn.rarity}`}>レア度: {rarityNames[drawn.rarity]}</p>
         <p className="draw-contest">{drawn.contest}　{drawn.contest_date}</p>
         <h2>{drawn.title}</h2>
         <p className="draw-summary">{drawn.description}</p>
-        <a href={drawn.url} target="_blank" rel="noopener noreferrer">AtCoderで問題を見る ↗</a>
+        <div className="draw-actions">
+          <a href={drawn.url} target="_blank" rel="noopener noreferrer">AtCoderで問題を見る ↗</a>
+          <a className="share-button" href={shareUrl(drawn)} target="_blank" rel="noopener noreferrer">𝕏 Xで結果をシェア ↗</a>
+        </div>
       </article> : <p className="draw-placeholder">ボタンを押すとカードがここに表示されます。</p>}
     </section>
     {catalog?.mode === 'published' ? <p className="gacha-note">排出率: ノーマル 70%・レア 22%・SR 7%・SSR 1%。各レア度内は等確率です。</p>

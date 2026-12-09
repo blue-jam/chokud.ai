@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const site = resolve(import.meta.dirname, '..');
 const source = resolve(site, '../actions/data/actions.json');
 const approvedSource = resolve(site, '../actions/data/gacha-catalog.json');
+const previewRaritiesSource = resolve(site, '../actions/data/gacha-preview-rarities.json');
 const destination = resolve(site, 'legacy/assets/gacha-cards.json');
 const actions = JSON.parse(await readFile(source, 'utf8'));
 if (!Array.isArray(actions)) throw new Error('actions.json must be an array');
@@ -25,7 +26,12 @@ const cards = actions.map((action) => {
   return { task_id, title, description, url, contest: contest || '', contest_date };
 });
 
-let catalog = { mode: 'preview', cards };
+const previewRarities = JSON.parse(await readFile(previewRaritiesSource, 'utf8'));
+if (Object.keys(previewRarities).length !== cards.length
+    || cards.some((card) => !['normal', 'rare', 'sr', 'ssr'].includes(previewRarities[card.task_id]))) {
+  throw new Error('Preview rarities must cover every card');
+}
+let catalog = { mode: 'preview', cards: cards.map((card) => ({ ...card, rarity: previewRarities[card.task_id] })) };
 if (existsSync(approvedSource)) {
   const approved = JSON.parse(await readFile(approvedSource, 'utf8'));
   if (!approved || !Array.isArray(approved.cards) || !approved.version) {
