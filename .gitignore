@@ -6,3 +6,4 @@ node_modules/
 dist/
 .env
 apps/actions/state/
+apps/site/legacy/assets/gacha-cards.json

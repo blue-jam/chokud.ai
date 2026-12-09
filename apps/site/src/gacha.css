@@ -1,0 +1,34 @@
+:root { font-family: ui-sans-serif, system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; color: #f3f8ee; background: #101915; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; cursor: pointer; }
+a { color: #a5edbc; }
+.gacha-shell { max-width: 760px; margin: auto; padding: 24px 20px 80px; }
+.gacha-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.gacha-header .brand { color: #e1f4df; font-size: 20px; font-weight: 800; text-decoration: none; }
+.gacha-header > a:last-child { font-size: 14px; }
+.gacha-intro { padding: 75px 0 40px; }
+.eyebrow { color: #a8daba; font-size: 12px; font-weight: 800; letter-spacing: .2em; }
+h1 { margin: 12px 0 20px; font-size: clamp(42px, 9vw, 72px); letter-spacing: -.06em; }
+.gacha-intro > p:not(.eyebrow) { color: #b6cabb; line-height: 1.8; }
+.gacha-intro button { display: block; width: min(100%, 310px); margin: 32px 0 12px; padding: 17px 24px; border: 0; border-radius: 12px; background: #a5efb4; color: #122819; font-weight: 800; font-size: 18px; box-shadow: 0 7px 0 #4d9b65; }
+.gacha-intro button:hover { background: #bbf8c6; }
+.gacha-intro button:active { transform: translateY(5px); box-shadow: 0 2px 0 #4d9b65; }
+.gacha-intro button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+.gacha-intro button:disabled { opacity: .5; cursor: default; }
+.draw-count { color: #96ac9c; font-size: 13px; }
+.draw-result { min-height: 280px; }
+.draw-card { border: 1px solid #52715a; border-radius: 20px; background: linear-gradient(145deg, #203529, #18271f); padding: clamp(24px, 5vw, 42px); box-shadow: 0 18px 45px #0004; animation: appear .28s ease-out; }
+.draw-label { margin: 0; color: #a7eab5; font-size: 12px; font-weight: 800; letter-spacing: .15em; }
+.draw-rarity { display: inline-block; margin: 20px 0 0; padding: 6px 12px; border-radius: 100px; background: #3a6045; font-weight: 800; font-size: 13px; }
+.rarity-rare { background: #286b7e; }
+.rarity-sr { background: #6f55a1; }
+.rarity-ssr { background: #a36528; }
+.draw-contest { margin-top: 32px; color: #b2c8b6; font-size: 13px; }
+.draw-card h2 { margin: 8px 0 20px; font-size: clamp(24px, 6vw, 35px); line-height: 1.4; }
+.draw-summary { white-space: pre-line; line-height: 1.8; color: #e4eee3; }
+.draw-card > a { display: inline-block; margin-top: 24px; }
+.draw-placeholder { border: 1px dashed #47614d; border-radius: 20px; padding: 80px 24px; text-align: center; color: #98ae9d; }
+.gacha-note { margin-top: 36px; color: #94a99b; font-size: 13px; line-height: 1.8; }
+@keyframes appear { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .draw-card { animation: none; } }

@@ -47,6 +47,8 @@ jobs:
           esac
       - run: npm ci
         working-directory: apps/site
+      - run: npm test
+        working-directory: apps/site
       - run: npm run build
         working-directory: apps/site
         env:

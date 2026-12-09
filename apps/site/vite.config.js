@@ -31,7 +31,10 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rolldownOptions: {
-      input: { actions: resolve(import.meta.dirname, 'pages/takahashi-actions.html') },
+      input: {
+        actions: resolve(import.meta.dirname, 'pages/takahashi-actions.html'),
+        gacha: resolve(import.meta.dirname, 'pages/takahashi-gacha.html'),
+      },
     },
   },
 });

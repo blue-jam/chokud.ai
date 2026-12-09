@@ -1,0 +1,18 @@
+[
+  {"task_id":"abc112_c","rarity":"sr","source_quote":"ピラミッドが建てられていた","reason":"高橋君の権威を高めるため古代すぬけ国にピラミッドが建てられたという少しシュールな設定。"},
+  {"task_id":"abc191_a","rarity":"sr","source_quote":"高橋君は消える魔球を投げることができます","reason":"投げた球が一定時間消えるという少しシュールな野球の設定。"},
+  {"task_id":"abc281_h","rarity":"sr","source_quote":"宝石を鍋に入れることで代わりに","reason":"宝石を鍋で合成しレベルを上げるという少しシュールな設定。"},
+  {"task_id":"abc441_b","rarity":"sr","source_quote":"公用語は、高橋語と青木語","reason":"国の公用語が高橋語と青木語という少しシュールな設定。"},
+  {"task_id":"arc083_b","rarity":"sr","source_quote":"かつて存在した高橋王国","reason":"高橋王国の遺跡から道路網を復元するという少しシュールな設定。"},
+  {"task_id":"colopl2018_final_c","rarity":"sr","source_quote":"スペースエクスプローラー高橋君","reason":"宇宙船の艦長である高橋君が宇宙海賊と戦うゲーム内の少しシュールな設定。"},
+  {"task_id":"abc209_d","rarity":"sr","source_quote":"高橋王国は N 個の街","reason":"高橋王国を舞台に高橋君と青木君が街を行き来する少しシュールな設定。"},
+  {"task_id":"past202107_j","rarity":"sr","source_quote":"高橋王国には N 個の都市","reason":"高橋王国と青木王国が登場する少しシュールな設定。"},
+  {"task_id":"abc184_f","rarity":"sr","source_quote":"高橋くんは超能力者なので","reason":"問題を解く時間を超能力で知るという少しシュールな設定。"},
+  {"task_id":"abc257_c","rarity":"sr","source_quote":"ロボットである高橋君","reason":"高橋君が子供と大人を判別するロボットであるという少しシュールな設定。"},
+  {"task_id":"arc094_c","rarity":"sr","source_quote":"ペットの高橋君","reason":"高橋君が二人のペットとして飴を与えられるという少しシュールな設定。"},
+  {"task_id":"future_contest_2021_qual_a","rarity":"sr","source_quote":"高橋くんロボを操作してカードを全て回収","reason":"高橋くんロボが盤面上のカードを回収するという少しシュールな設定。"},
+  {"task_id":"abc148_a","rarity":"ssr","source_quote":"超能力によって","reason":"高橋君が超能力で誤答を知るという極めてシュールな設定。"},
+  {"task_id":"abc210_b","rarity":"ssr","source_quote":"カードを食べます","reason":"高橋君が対戦中にカードを食べるという SSR の明示的な判定例に当たる。"},
+  {"task_id":"abc279_d","rarity":"ssr","source_quote":"超能力により g の値を 1 増やす","reason":"高橋君が超能力で重力を変えるという極めてシュールな設定。"},
+  {"task_id":"agc034_c","rarity":"sr","source_quote":"高橋くんはエスパーなので","reason":"対戦相手の試験結果をエスパーの力で知るという少しシュールな設定。"}
+]
