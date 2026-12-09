@@ -153,7 +153,215 @@ flowchart LR
 | `GET /api/collection` | 必須 | 自分のカードの種類別所持枚数と各枚の取得日時を取得 |
 | `GET /api/titles` | 必須 | 自分の称号を取得 |
 
-主なテーブルは `users(uid, display_name, ...)`、`atcoder_links(uid, atcoder_id, verified_at, ...)`、`atcoder_syncs(uid, solved_count, cursor, checked_at, ...)`、`contest_participations(uid, contest_id, category, granted_draws, checked_at, ...)`、`cards(task_id, rarity, review_status, catalog_version, ...)`、`draws(id, uid, request_id, task_id, probability_version, drawn_at, ...)`、`user_cards(uid, task_id, quantity, first_drawn_at)`、`user_titles(uid, title_id, awarded_at, ...)`。`draws` は取得したカード 1 枚ごとの履歴とし、`drawn_at` にサーバーで確定した取得日時を記録する。`user_cards` の所持枚数と初回入手日時は `draws` から再計算できる集計値とする。`GET /api/collection` は種類ごとの所持枚数に加えて、対応する各 `draws` の ID と取得日時を返す。`atcoder_id`、`(uid, contest_id)`、`(uid, request_id)` は DB 制約でも一意にする。ガチャ消費回数は確定した `draws` の件数から求め、別カウンタとの不整合を避ける。検索インデックスは別の再構築可能な DB とする。
+### 永続 DB のテーブル定義
+
+以下は SQLite 用の初期スキーマ案。時刻は UTC の Unix 秒（`INTEGER`）とし、Go API が設定する。`uid` は検証済み Firebase ID トークンからのみ得る。`problem_id` は AtCoder Problems API の ID とし、カードの `task_id` と同一であるとは仮定しない。全接続で `PRAGMA foreign_keys = ON`、書き込み接続で WAL と `busy_timeout` を設定する。検索インデックスはこの DB に含めない。
+
+```sql
+CREATE TABLE users (
+  uid TEXT PRIMARY KEY,
+  display_name TEXT,
+  selected_title_id TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 40)
+);
+
+CREATE TABLE atcoder_link_challenges (
+  id TEXT PRIMARY KEY,                 -- 乱数で作る推測困難な ID
+  uid TEXT NOT NULL REFERENCES users(uid),
+  atcoder_id TEXT NOT NULL,
+  code_hash BLOB NOT NULL,           -- 確認コードの原文は保存しない
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  consumed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  CHECK (expires_at > created_at)
+);
+CREATE INDEX idx_link_challenges_uid_created
+  ON atcoder_link_challenges(uid, created_at DESC);
+
+CREATE TABLE atcoder_links (
+  uid TEXT PRIMARY KEY REFERENCES users(uid),
+  atcoder_id TEXT NOT NULL,
+  challenge_id TEXT NOT NULL UNIQUE REFERENCES atcoder_link_challenges(id),
+  verified_at INTEGER NOT NULL,
+  revoked_at INTEGER
+);
+CREATE UNIQUE INDEX idx_atcoder_links_active_id
+  ON atcoder_links(atcoder_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE atcoder_syncs (
+  uid TEXT PRIMARY KEY REFERENCES atcoder_links(uid),
+  solved_count INTEGER NOT NULL DEFAULT 0 CHECK (solved_count >= 0),
+  submission_cursor INTEGER NOT NULL DEFAULT 0 CHECK (submission_cursor >= 0),
+  checked_at INTEGER,                 -- 最後に正常完了した同期
+  last_attempt_at INTEGER,            -- 同期頻度制限用
+  CHECK (checked_at IS NULL OR last_attempt_at IS NOT NULL)
+);
+CREATE TABLE atcoder_solved_problems (
+  uid TEXT NOT NULL REFERENCES atcoder_links(uid),
+  problem_id TEXT NOT NULL,
+  first_ac_submission_id INTEGER NOT NULL,
+  confirmed_at INTEGER NOT NULL,
+  PRIMARY KEY (uid, problem_id)
+);
+
+CREATE TABLE contests (
+  contest_id TEXT PRIMARY KEY,
+  starts_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  is_rated INTEGER NOT NULL CHECK (is_rated IN (0, 1)),
+  is_long_ahc INTEGER NOT NULL CHECK (is_long_ahc IN (0, 1)),
+  rating_range TEXT,                  -- 判定に使った公開範囲の原表記
+  source_version TEXT NOT NULL,
+  CHECK (ends_at > starts_at)
+);
+CREATE TABLE contest_participations (
+  uid TEXT NOT NULL REFERENCES atcoder_links(uid),
+  contest_id TEXT NOT NULL REFERENCES contests(contest_id),
+  category TEXT NOT NULL CHECK (category IN
+    ('long_ahc', 'rated', 'rated_unrated', 'non_rated')),
+  granted_draws INTEGER NOT NULL CHECK (granted_draws IN (3, 10, 20)),
+  evidence_submission_id INTEGER NOT NULL, -- 開催時間内の提出
+  rating_evidence TEXT,              -- Rated / Unrated 判定の出典と値
+  checked_at INTEGER NOT NULL,
+  PRIMARY KEY (uid, contest_id),
+  CHECK ((category = 'long_ahc' AND granted_draws = 20)
+      OR (category = 'rated' AND granted_draws = 10)
+      OR (category IN ('rated_unrated', 'non_rated') AND granted_draws = 3))
+);
+CREATE INDEX idx_participations_contest ON contest_participations(contest_id);
+
+CREATE TABLE bonus_grants (
+  id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL REFERENCES users(uid),
+  grant_key TEXT NOT NULL,            -- 例: initial_free_v1
+  draw_count INTEGER NOT NULL CHECK (draw_count > 0),
+  granted_at INTEGER NOT NULL,
+  UNIQUE (uid, grant_key)
+);
+
+CREATE TABLE catalog_versions (
+  version TEXT PRIMARY KEY,
+  criteria_version TEXT NOT NULL,
+  prompt_version TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  input_sha256 TEXT NOT NULL,
+  published_at INTEGER NOT NULL
+);
+CREATE TABLE card_revisions (
+  task_id TEXT NOT NULL,
+  catalog_version TEXT NOT NULL REFERENCES catalog_versions(version),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  rarity TEXT NOT NULL CHECK (rarity IN ('normal', 'rare', 'sr', 'ssr')),
+  rarity_reason TEXT NOT NULL,
+  review_status TEXT NOT NULL CHECK (review_status IN ('approved', 'needs_review')),
+  debut_category TEXT CHECK (debut_category IN ('overall', 'abc', 'arc', 'agc', 'ahc')),
+  debut_contest_id TEXT,
+  PRIMARY KEY (task_id, catalog_version),
+  CHECK ((debut_category IS NULL) = (debut_contest_id IS NULL)),
+  CHECK (debut_category IS NULL OR rarity = 'ssr')
+);
+CREATE TABLE cards (
+  task_id TEXT PRIMARY KEY,
+  catalog_version TEXT NOT NULL,
+  FOREIGN KEY (task_id, catalog_version)
+    REFERENCES card_revisions(task_id, catalog_version)
+);
+CREATE TABLE card_tags (
+  task_id TEXT NOT NULL,
+  catalog_version TEXT NOT NULL,
+  tag_type TEXT NOT NULL CHECK (tag_type IN ('character', 'theme')),
+  tag TEXT NOT NULL,
+  PRIMARY KEY (task_id, catalog_version, tag_type, tag),
+  FOREIGN KEY (task_id, catalog_version)
+    REFERENCES card_revisions(task_id, catalog_version)
+);
+CREATE INDEX idx_card_tags_lookup ON card_tags(tag_type, tag, task_id);
+
+CREATE TABLE probability_versions (
+  version TEXT PRIMARY KEY,
+  published_at INTEGER NOT NULL
+);
+CREATE TABLE probability_weights (
+  version TEXT NOT NULL REFERENCES probability_versions(version),
+  rarity TEXT NOT NULL CHECK (rarity IN ('normal', 'rare', 'sr', 'ssr')),
+  basis_points INTEGER NOT NULL CHECK (basis_points BETWEEN 0 AND 10000),
+  PRIMARY KEY (version, rarity)
+);
+CREATE TABLE gacha_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  catalog_version TEXT NOT NULL REFERENCES catalog_versions(version),
+  probability_version TEXT NOT NULL REFERENCES probability_versions(version),
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE draws (
+  id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL REFERENCES users(uid),
+  request_id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  catalog_version TEXT NOT NULL,
+  probability_version TEXT NOT NULL REFERENCES probability_versions(version),
+  drawn_at INTEGER NOT NULL,
+  UNIQUE (uid, request_id),
+  FOREIGN KEY (task_id, catalog_version)
+    REFERENCES card_revisions(task_id, catalog_version)
+);
+CREATE INDEX idx_draws_user_time ON draws(uid, drawn_at DESC, id DESC);
+CREATE INDEX idx_draws_user_card ON draws(uid, task_id, drawn_at, id);
+
+CREATE TABLE user_cards (
+  uid TEXT NOT NULL REFERENCES users(uid),
+  task_id TEXT NOT NULL REFERENCES cards(task_id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  first_drawn_at INTEGER NOT NULL,
+  PRIMARY KEY (uid, task_id)
+);
+
+CREATE TABLE user_titles (
+  uid TEXT NOT NULL REFERENCES users(uid),
+  title_id TEXT NOT NULL,
+  rule_version TEXT NOT NULL,
+  awarded_at INTEGER NOT NULL,
+  PRIMARY KEY (uid, title_id)
+);
+CREATE TABLE title_events (
+  id TEXT PRIMARY KEY,
+  uid TEXT NOT NULL REFERENCES users(uid),
+  title_id TEXT NOT NULL,
+  rule_version TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('award', 'revoke')),
+  reason TEXT NOT NULL,
+  occurred_at INTEGER NOT NULL
+);
+CREATE INDEX idx_title_events_user_time
+  ON title_events(uid, occurred_at DESC);
+
+CREATE TABLE admin_events (
+  id TEXT PRIMARY KEY,
+  actor_id TEXT NOT NULL,
+  uid TEXT NOT NULL REFERENCES users(uid),
+  action TEXT NOT NULL,
+  before_json TEXT NOT NULL,
+  after_json TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  occurred_at INTEGER NOT NULL
+);
+CREATE INDEX idx_admin_events_user_time
+  ON admin_events(uid, occurred_at DESC);
+```
+
+`display_name` は日本語を含む Unicode 文字列をそのまま保存する。Go API は前後の空白を除去し、空文字・制御文字を拒否してから、Unicode コードポイントで 1～40 文字を検査する。ASCII だけに限定せず、画面でも同じ文字数基準と日本語の入力・表示を確認する。DB の `length()` は UTF-8 のコードポイント数を確認する最後の制約とする。表示名を未設定の間は公開プロフィールに Google の名前を流用しない。`users.selected_title_id` は `user_titles` に含まれる称号だけを選択可能とし、付与・取消・選択の API トランザクションで検査する。選択中の称号が取り消されたら `NULL` に戻す。称号定義の正本は版付き定義ファイルとし、`user_titles` は現在の付与状態、`title_events` は付与・取消履歴とする。
+
+`catalog_versions` と `card_revisions` は公開後に更新・削除しない。目録訂正時は新しい版の全カードを検証してから、`cards` の参照先を一括更新する。版ごとの入力ハッシュと人による修正差分は Git 管理の目録にも残す。公開処理は `needs_review` が 0 件、対象 `task_id` に過不足がないこと、特例 11 種とタグ、出典 URL の整合性を検査する。`probability_weights` は公開前に 4 行の合計が 10000 であり、正の重みを持つレア度には公開カードが 1 種以上あると検査する。`gacha_settings` は 1 行だけ作り、`cards` の全行が同じ `catalog_version` を参照する状態と版の切り替えを一つの DB トランザクションで確定する。抽選時はその目録版と確率版を固定する。
+
+同期は同一利用者について 1 件ずつ実行し、外部 API の必要な全ページ取得と分類が成功したときだけ `atcoder_solved_problems`、`contest_participations`、`atcoder_syncs` を確定する。`submission_cursor` は正常完了した最後の提出 ID とし、再取得範囲を重ねて遅延反映を拾う。全件再照合時に AC が減った場合は `atcoder_solved_problems` と `solved_count` を修正する。参加区分の根拠が取れないコンテストは権利を付けず、再同期で判定する。参加履歴の訂正時は根拠を `admin_events` に残す。`solved_count` は `atcoder_solved_problems` の件数に一致させる。通常の連携解除は `revoked_at` を記録し、同期と新規抽選を止める。`draws` は利用者に紐付けたまま保持する。再連携と連携先の管理者修正では、新旧 ID、理由、実施者、時刻を `admin_events` に記録し、同期済みデータと権利を再照合する。
+
+残回数は `max(0, 3 × atcoder_syncs.solved_count + SUM(contest_participations.granted_draws) + SUM(bonus_grants.draw_count) - COUNT(draws.id))`。各 `SUM` は利用者単位で独立に集計してから足し、`NULL` は 0 とする。`bonus_grants` は初回無料分を採用した場合だけ追加する。`POST /api/gacha/draws` は `BEGIN IMMEDIATE` で開始し、まず `(uid, request_id)` の既存結果を返す。新規の場合だけ有効な連携（`revoked_at IS NULL`）・残回数・公開目録・確率版を確認してサーバー乱数で選び、`draws` への挿入と `user_cards` の加算を同じトランザクションで確定する。`user_cards` は `draws` から再構築可能な集計値で、`GET /api/collection` の各枚の ID と取得日時は `draws` から読む。復旧時は `draws` を基準に `user_cards` を再計算する。カード削除は履歴参照と所持情報を壊すため、公開後は行わない。
 
 認証必須 API はトークン検証、入力サイズ制限、厳格な CORS、CSRF を生じない Bearer トークン方式、ログからのトークン除外を適用する。SQLite のバックアップは定期取得と復元演習を行う。サービスアカウント鍵は Git に入れず、サーバーの秘密情報として管理する。
 
