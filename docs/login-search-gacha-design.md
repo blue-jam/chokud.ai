@@ -80,11 +80,17 @@ flowchart LR
 
 ### 回数・抽選・所持
 
-- 解いた問題数は、連携済み AtCoder ID の公開提出から **AC になった異なる `problem_id` の数**と定義する。同じ問題への複数 AC は 1 件。公開されない提出や反映遅延は数に入らない。[AtCoder Problems の提出 API](https://github.com/kenkoooo/AtCoderProblems/blob/main/doc/api.md) は非公式で、1 回に最大 500 件を返すため、サーバーでページ取得・提出 ID 重複排除・差分更新・取得失敗時の再試行を行う。同 API の案内に従い、アクセス間隔を 1 秒超とし、利用者ごとの更新頻度も制限する。取得失敗時は前回確定数を維持し、新しい回数を付与しない。
-- **暫定ルール:** `累計権利回数 = floor(異なる AC 問題数 / 10)`。`残回数 = 累計権利回数 - 消費済み回数`。初回連携時も過去の AC 数を反映し、以後の更新で増分だけ付与する。必要なら初回無料分を別項目で加える。解答数が後から減った場合でも、消費済み回数や引いたカードを取り消さず、残回数は 0 を下限とする。
-- **暫定排出率:** ノーマル 70%、レア 22%、SR 7%、SSR 1%。SSR の目録が公開できるまで SSR 枠は抽選対象に入れず、確率表を再定義して画面に掲示する。各レア度内は原則等確率。対象 0 件のレア度は抽選前に検知して公開設定を変更する。
+- 解いた問題数は、連携済み AtCoder ID の公開提出から **AC になった異なる `problem_id` の数**と定義する。同じ問題への複数 AC は 1 件。公開されない提出や反映遅延は数に入らない。[AtCoder Problems の提出 API](https://github.com/kenkoooo/AtCoderProblems/blob/main/doc/api.md) は非公式で、1 回に最大 500 件を返すため、サーバーでページ取得・提出 ID 重複排除・差分更新・取得失敗時の再試行を行う。同 API の案内に従い、アクセス間隔を 5 秒超とし、利用者ごとの更新頻度も制限する。取得失敗時は前回確定数を維持し、新しい回数を付与しない。
+- **抽選回数の確定ルール:** `累計権利回数 = 異なる AC 問題数 × 3 + 長期 AHC 参加回数 × 20 + Rated 参加回数 × 10 + Rated コンテストへの Unrated 参加回数 × 3 + 非 Rated コンテスト参加回数 × 3`。各コンテストは一度だけ数え、コンテスト開催中に対象 AtCoder ID から 1 回以上提出していることを参加条件とする。提出の結果は問わない。開催時間外の提出や登録だけでは参加とみなさない。
+  - 長期 AHC は 20 回の区分に入れ、ほかの区分と重複して数えない。
+  - Rated コンテストに Rated で参加した場合は 10 回。レーティング更新対象範囲から外れていて更新されない場合も 10 回とする（例: 黄色以上の人が ABC に参加）。
+  - レーティング更新対象範囲内の Rated コンテストに自分で Unrated を選んで参加した場合は 3 回（例: 青以下の人が ABC に Unrated で参加）。
+  - Rated でないコンテストへの参加は 3 回。ADT・AWC もこの区分に含める。
+- `残回数 = max(0, 累計権利回数 - 消費済み回数)`。初回連携時も過去の AC 問題数と参加コンテストを反映し、以後の更新では増分だけ付与する。問題の AC 判定や参加判定が後から減っても、消費済み回数や引いたカードは取り消さない。初回無料分を設ける場合は別項目で加える。
+- 参加回数の同期では、コンテストの開催期間・Rated 区分・長期 AHC 区分・レーティング更新対象範囲と、利用者の開催中の提出および参加時の Rated / Unrated 区分を照合する。参加時の区分を取得する方法は実装前に確認する。コンテスト ID ごとに適用区分と付与回数を保存し、重複付与を防ぐ。取得失敗時は前回確定した参加回数を維持し、新しい回数を付与しない。
+- **暫定排出率:** ノーマル 70%、レア 22%、SR 7%、SSR 1%。確率表を定義して画面に掲示する。各レア度内は原則等確率。対象 0 件のレア度は抽選前に検知して公開設定を変更する。
 - 乱数・抽選・残回数の減算は Go API が一つの DB トランザクションで行う。`request_id` を付けた再送は同じカードを返し、二重消費しない。クライアントから抽選結果・解答数・確率を受け取らない。目録版と確率版を抽選履歴に固定する。
-- 同じカードを複数回引ける。コレクションはカードごとの所持枚数と初回入手日時を表示し、図鑑の完成度は種類数で数える。将来の交換・売却は本設計の対象外。
+- 同じカードを複数回引ける。抽選 1 回ごとに履歴を 1 件保存し、同じ種類を引いた場合も各 1 枚の取得日時を個別に保持する。コレクションではカードの種類ごとの所持枚数と、それぞれのカードを引いた日時の一覧を表示する。図鑑の完成度は種類数で数える。将来の交換・売却は本設計の対象外。
 
 ### 称号
 
@@ -97,11 +103,11 @@ flowchart LR
 | `GET /api/actions` | 不要 | Go で検索を直接実行 |
 | `GET /api/me` / `PATCH /api/me` | 必須 | 表示名・連携状態 |
 | `POST /api/atcoder/link-challenges` / `POST /api/atcoder/links` | 必須 | 所有確認コードの発行・連携確定 |
-| `POST /api/atcoder/sync` | 必須 | 解答数の更新要求。頻度制限付き |
+| `POST /api/atcoder/sync` | 必須 | 解答数・コンテスト参加回数の更新要求。頻度制限付き |
 | `GET /api/cards` / `GET /api/gacha/status` | 前者不要、後者必須 | 図鑑と残回数・確率 |
-| `POST /api/gacha/draws` / `GET /api/collection` / `GET /api/titles` | 必須 | 抽選・所持一覧・称号 |
+| `POST /api/gacha/draws` / `GET /api/collection` / `GET /api/titles` | 必須 | 抽選・種類別の所持枚数と各枚の取得日時・称号 |
 
-主なテーブルは `users(uid, display_name, ...)`、`atcoder_links(uid, atcoder_id, verified_at, ...)`、`atcoder_syncs(uid, solved_count, cursor, checked_at, ...)`、`cards(task_id, rarity, review_status, catalog_version, ...)`、`draws(id, uid, request_id, task_id, probability_version, drawn_at, ...)`、`user_cards(uid, task_id, quantity, first_drawn_at)`、`user_titles(uid, title_id, awarded_at, ...)`。`atcoder_id` と `(uid, request_id)` は DB 制約でも一意にする。ガチャ消費回数は確定した `draws` の件数から求め、別カウンタとの不整合を避ける。検索インデックスは別の再構築可能な DB とする。
+主なテーブルは `users(uid, display_name, ...)`、`atcoder_links(uid, atcoder_id, verified_at, ...)`、`atcoder_syncs(uid, solved_count, cursor, checked_at, ...)`、`contest_participations(uid, contest_id, category, granted_draws, checked_at, ...)`、`cards(task_id, rarity, review_status, catalog_version, ...)`、`draws(id, uid, request_id, task_id, probability_version, drawn_at, ...)`、`user_cards(uid, task_id, quantity, first_drawn_at)`、`user_titles(uid, title_id, awarded_at, ...)`。`draws` は取得したカード 1 枚ごとの履歴とし、`drawn_at` にサーバーで確定した取得日時を記録する。`user_cards` の所持枚数と初回入手日時は `draws` から再計算できる集計値とする。`GET /api/collection` は種類ごとの所持枚数に加えて、対応する各 `draws` の ID と取得日時を返す。`atcoder_id`、`(uid, contest_id)`、`(uid, request_id)` は DB 制約でも一意にする。ガチャ消費回数は確定した `draws` の件数から求め、別カウンタとの不整合を避ける。検索インデックスは別の再構築可能な DB とする。
 
 認証必須 API はトークン検証、入力サイズ制限、厳格な CORS、CSRF を生じない Bearer トークン方式、ログからのトークン除外を適用する。SQLite のバックアップは定期取得と復元演習を行う。サービスアカウント鍵は Git に入れず、サーバーの秘密情報として管理する。
 
@@ -110,7 +116,7 @@ flowchart LR
 1. **Go 検索 API:** `actions.json` の更新、索引、3 種の検索を移植する。代表クエリと障害時の挙動を公開前に確認し、Python API を Go 版へ直接リプレースする。収集 CLI は Python のまま。
 2. **認証・永続化:** Firebase ログイン、Go API の認証処理、DB、表示名、AtCoder ID 所有確認。未ログインの既存ページは動作し続ける。
 3. **ガチャ目録:** 上記の基準を固定し、分析済みの 948 件すべてについて `collector.py` の HTML キャッシュを優先して問題文全文を取得し、LLM でカード・レア度・タグを生成する。形式・特例・出典を検証し、要確認と境界事例をレビューしてからファイルを公開する。確定した初登場特例の 11 種は SSR として登録する。
-4. **解答数・ガチャ:** 公開 AC 提出の同期、権利回数、抽選のトランザクション、コレクション、称号。並行抽選と再送で二重消費しないことを確認する。
+4. **解答数・コンテスト参加・ガチャ:** 公開 AC 提出とコンテスト参加の同期、区分別の権利回数、抽選のトランザクション、コレクション、称号。参加コンテストの重複付与を防ぎ、並行抽選と再送で二重消費しないことを確認する。
 5. **運用:** 監視、バックアップ復元、AtCoder Problems API 障害時の表示と再同期手順を整える。
 
-公開前に確定する事項は、ガチャの「何問で 1 回」と排出率、初回無料分の有無、カードの審査体制である。暫定値は設定として版管理し、既存の抽選履歴へ遡って適用しない。
+公開前に確定する事項は、ガチャの排出率、初回無料分の有無、カードの審査体制である。暫定値は設定として版管理し、既存の抽選履歴へ遡って適用しない。
