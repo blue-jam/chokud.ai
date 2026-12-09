@@ -142,11 +142,16 @@ flowchart LR
 | API | 認証 | 用途 |
 | --- | --- | --- |
 | `GET /api/actions` | 不要 | Go で検索を直接実行 |
-| `GET /api/me` / `PATCH /api/me` | 必須 | 表示名・連携状態 |
-| `POST /api/atcoder/link-challenges` / `POST /api/atcoder/links` | 必須 | 所有確認コードの発行・連携確定 |
+| `GET /api/me` | 必須 | 自分の表示名・AtCoder 連携状態を取得 |
+| `PATCH /api/me` | 必須 | 自分の表示名を更新 |
+| `POST /api/atcoder/link-challenges` | 必須 | AtCoder ID の所有確認コードを発行 |
+| `POST /api/atcoder/links` | 必須 | 所有確認コードを検証し、AtCoder ID の連携を確定 |
 | `POST /api/atcoder/sync` | 必須 | 解答数・コンテスト参加回数の更新要求。頻度制限付き |
-| `GET /api/cards` / `GET /api/gacha/status` | 前者不要、後者必須 | 図鑑と残回数・確率 |
-| `POST /api/gacha/draws` / `GET /api/collection` / `GET /api/titles` | 必須 | 抽選・種類別の所持枚数と各枚の取得日時・称号 |
+| `GET /api/cards` | 不要 | 公開カード目録を取得 |
+| `GET /api/gacha/status` | 必須 | 自分の残回数と排出率を取得 |
+| `POST /api/gacha/draws` | 必須 | ガチャを抽選し、結果を確定 |
+| `GET /api/collection` | 必須 | 自分のカードの種類別所持枚数と各枚の取得日時を取得 |
+| `GET /api/titles` | 必須 | 自分の称号を取得 |
 
 主なテーブルは `users(uid, display_name, ...)`、`atcoder_links(uid, atcoder_id, verified_at, ...)`、`atcoder_syncs(uid, solved_count, cursor, checked_at, ...)`、`contest_participations(uid, contest_id, category, granted_draws, checked_at, ...)`、`cards(task_id, rarity, review_status, catalog_version, ...)`、`draws(id, uid, request_id, task_id, probability_version, drawn_at, ...)`、`user_cards(uid, task_id, quantity, first_drawn_at)`、`user_titles(uid, title_id, awarded_at, ...)`。`draws` は取得したカード 1 枚ごとの履歴とし、`drawn_at` にサーバーで確定した取得日時を記録する。`user_cards` の所持枚数と初回入手日時は `draws` から再計算できる集計値とする。`GET /api/collection` は種類ごとの所持枚数に加えて、対応する各 `draws` の ID と取得日時を返す。`atcoder_id`、`(uid, contest_id)`、`(uid, request_id)` は DB 制約でも一意にする。ガチャ消費回数は確定した `draws` の件数から求め、別カウンタとの不整合を避ける。検索インデックスは別の再構築可能な DB とする。
 
