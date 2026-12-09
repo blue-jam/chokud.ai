@@ -38,9 +38,9 @@ uv run --frozen python -m backend.gacha_production --limit 3
 
 1. キャッシュ済みの AtCoder 問題文全文（入出力・制約・サンプルを含む）で12Bモデルがレア度を分類する。31Bモデルによる再検証は行わない。説明文には `actions.json` の `short_summary` を使う。本番用の `data/gacha-catalog.json` は後述のコマンドで、分類結果と原文確認済みの修正から生成する。
 2. 問題文全文と `data/card-image-style.txt` の共通画風から、LM Studio の thinking をオフにして英語の Positive / Negative タグを JSON で作る。品質タグと除外タグの共通部分を加え、それぞれを ComfyUI ワークフローのノード 6 / 7 に渡す。問題文にない性別や髪色は例から流用しない。
-3. ComfyUI でカード画像を生成し、モデル・seed・プロンプト・設定のハッシュを保存する。
+3. ComfyUI でカード画像を生成し、モデル・seed・プロンプト・設定のハッシュを保存する。生成した PNG を WebP に変換する。
 
-処理開始前に ComfyUI への接続を確認します。生成物はすべて `.cache/gacha-production/` 以下に保存します。ComfyUI の画像は画像版ごとの `card-images-comfyui-v2/` などに保存します。生成済みで入力と設定が一致するものは再利用します。LM Studio へのリクエストは各段階で最大 4 件を並列に送り、`--lm-workers 1` から `4` で変更できます。全体のモデル、共通画風、画像設定を変更した場合は `--work-dir` で新しい保存先を指定し、画像版も `--image-version` で変えてください。特定の問題だけ画像用プロンプトのモデルを変える場合は、後述の設定を使って同じ保存先で再実行できます。標準設定は 1024×1024、28 steps、CFG 6、`euler_ancestral` / `normal` です。縦長なら `--size 832x1216`、横長なら `--size 1216x832`、steps を変えるなら `--step` で指定できます。ComfyUI でワークフローを「API 形式」で書き出し、ファイルパスと各ノード ID を設定してください。正負のプロンプトを受け取る 2 つの `text`、サンプラーの `seed`・`steps`、画像サイズの `width`・`height`、1 枚を保存する `SaveImage` ノードが必要です。チェックポイントはワークフロー側で指定します。`COMFYUI_MODEL` には使用チェックポイントとワークフローの版を識別できる文字列を指定します。
+処理開始前に ComfyUI への接続を確認します。生成物はすべて `.cache/gacha-production/` 以下に保存します。元の PNG と生成記録は画像版ごとの `card-images-comfyui-v2/` などに残し、WebP だけを別の `card-images-webp-v2/` などに保存します。WebP フォルダを手動で R2 にアップロードできます。生成済みで入力と設定が一致するものは再利用します。LM Studio へのリクエストは各段階で最大 4 件を並列に送り、`--lm-workers 1` から `4` で変更できます。全体のモデル、共通画風、画像設定を変更した場合は `--work-dir` で新しい保存先を指定し、画像版も `--image-version` で変えてください。特定の問題だけ画像用プロンプトのモデルを変える場合は、後述の設定を使って同じ保存先で再実行できます。標準設定は 1024×1024、28 steps、CFG 6、`euler_ancestral` / `normal` です。縦長なら `--size 832x1216`、横長なら `--size 1216x832`、steps を変えるなら `--step` で指定できます。ComfyUI でワークフローを「API 形式」で書き出し、ファイルパスと各ノード ID を設定してください。正負のプロンプトを受け取る 2 つの `text`、サンプラーの `seed`・`steps`、画像サイズの `width`・`height`、1 枚を保存する `SaveImage` ノードが必要です。チェックポイントはワークフロー側で指定します。`COMFYUI_MODEL` には使用チェックポイントとワークフローの版を識別できる文字列を指定します。
 
 画像用プロンプトの JSON 解析に 3 回失敗した問題は `card-image-prompts/.failures/<問題ID>.json` に記録し、残りの問題の処理を続けます。同じコマンドを再実行して生成に成功すると、該当する失敗記録を削除します。
 

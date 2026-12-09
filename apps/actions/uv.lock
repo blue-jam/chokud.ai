@@ -134,6 +134,7 @@ dependencies = [
     { name = "httpx" },
     { name = "lmstudio" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "sentence-transformers" },
     { name = "uvicorn" },
 ]
@@ -150,6 +151,7 @@ requires-dist = [
     { name = "httpx", specifier = "==0.28.1" },
     { name = "lmstudio", specifier = "==1.5.0" },
     { name = "numpy", specifier = "==2.3.4" },
+    { name = "pillow", specifier = "==13.0.0" },
     { name = "sentence-transformers", specifier = "==5.1.2" },
     { name = "uvicorn", specifier = "==0.38.0" },
 ]

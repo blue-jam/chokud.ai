@@ -4,12 +4,29 @@ import argparse
 import os
 from pathlib import Path
 
+from PIL import Image
+
 from backend import card_image_prompts
 from backend import catalog_classify
 from backend.card_images import configured_workflow, generate as generate_images, load_cards, load_workflow
 from backend.catalog_source import prepare
 from backend.collector import load_env_file
 from backend.comfy_client import ComfyClient
+
+
+def convert_to_webp(image_dir: Path, output_dir: Path, task_ids: set[str]) -> None:
+    """Write upload-ready WebP copies while retaining the original PNG files."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for task_id in sorted(task_ids):
+        source = image_dir / f"{task_id}.png"
+        destination = output_dir / f"{task_id}.webp"
+        temporary = output_dir / f"{task_id}.webp.tmp"
+        try:
+            with Image.open(source) as image:
+                image.save(temporary, format="WEBP", quality=90, method=6)
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def run(sources: list[dict], *, lm_url: str, lm_model: str,
@@ -29,6 +46,7 @@ def run(sources: list[dict], *, lm_url: str, lm_model: str,
     prompts = work_dir / "card-image-prompts"
     prompt_file = work_dir / "generated-image-prompts.json"
     images = work_dir / f"card-images-comfyui-{image_version}"
+    webp_images = work_dir / f"card-images-webp-{image_version}"
 
     with ComfyClient(comfyui_url, comfyui_token) as client:
         client.check()
@@ -58,6 +76,8 @@ def run(sources: list[dict], *, lm_url: str, lm_model: str,
                         seed_node=seed_node,
                         output_node=output_node, size_node=size_node, step_node=step_node,
                         output_dir=images)
+
+    convert_to_webp(images, webp_images, selected_ids)
 
     result = {"image_count": len(ready_sources),
               "failed_prompt_task_ids": sorted(failed_prompt_ids)}

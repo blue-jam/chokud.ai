@@ -4,6 +4,7 @@ import sys
 
 import httpx
 import pytest
+from PIL import Image
 
 from backend.card_image_prompts import draft_one, export_drafts, generate, parse_model_overrides
 from backend.card_image_audit import audit, inspect_one
@@ -202,6 +203,8 @@ def test_single_command_runs_all_stages_and_writes_review_plan(tmp_path, monkeyp
     def images(cards, client, **kwargs):
         calls.append("images")
         assert cards[0] == {"task_id": "abc034_a", "prompt": "test", "negative_prompt": "bad"}
+        kwargs["output_dir"].mkdir()
+        Image.new("RGB", (2, 2), "red").save(kwargs["output_dir"] / "abc034_a.png")
 
     monkeypatch.setattr(gacha_production.catalog_classify, "run", classify)
     monkeypatch.setattr(gacha_production.card_image_prompts, "generate", prompts)
@@ -216,6 +219,13 @@ def test_single_command_runs_all_stages_and_writes_review_plan(tmp_path, monkeyp
         step=30, work_dir=tmp_path)
     assert calls == ["check", "classify", "prompts", "export", "images"]
     assert result == {"image_count": 1, "failed_prompt_task_ids": []}
+    png = tmp_path / "card-images-comfyui-v1" / "abc034_a.png"
+    webp_dir = tmp_path / "card-images-webp-v1"
+    assert png.is_file()
+    assert [path.name for path in webp_dir.iterdir()] == ["abc034_a.webp"]
+    with Image.open(webp_dir / "abc034_a.webp") as converted:
+        assert converted.format == "WEBP"
+        assert converted.size == (2, 2)
     assert not (tmp_path / "check-plan.json").exists()
 
 
