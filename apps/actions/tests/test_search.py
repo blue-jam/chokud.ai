@@ -22,3 +22,5 @@ def test_keyword_semantic_and_unchanged_data(tmp_path):
     assert index.search("ウナギ", "semantic", 1)["items"][0]["task_id"] == "a"
     assert index.search("", "hybrid", 1)["total"] == 2
     assert index.search("ウナギ", "keyword", 2)["items"] == []
+    assert [x["task_id"] for x in index.search("a", "keyword", 1, allowed_ids={"a"})["items"]] == ["a"]
+    assert index.search("", "hybrid", 1, allowed_ids={"b"})["total"] == 1

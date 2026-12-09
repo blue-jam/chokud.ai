@@ -1,6 +1,7 @@
 """Public read-only API, refreshed from a remote or local data file."""
 
 import asyncio
+import json
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,6 +20,10 @@ LOCAL_DATA = Path(os.getenv("LOCAL_DATA", "/app/data/actions.json"))
 INDEX_PATH = Path(os.getenv("INDEX_PATH", "/state/actions.db"))
 POLL_SECONDS = max(60, int(os.getenv("POLL_SECONDS", "300")))
 index = SearchIndex(INDEX_PATH)
+CATALOG_PATH = Path(__file__).resolve().parent.parent / "data/gacha-catalog.json"
+catalog_cards = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))["cards"]
+rarity_ids = {rarity: {card["task_id"] for card in catalog_cards if card["rarity"] == rarity}
+              for rarity in ("normal", "rare", "sr", "ssr")}
 
 
 async def refresh_once():
@@ -72,7 +77,10 @@ def health():
 
 
 @app.get("/api/actions")
-def actions(q: str = Query("", max_length=200), mode: str = "hybrid", page: int = Query(1, ge=1, le=10000)):
+def actions(q: str = Query("", max_length=200), mode: str = "hybrid", page: int = Query(1, ge=1, le=10000),
+            rarity: str = "all"):
     if mode not in ("keyword", "semantic", "hybrid"):
         raise HTTPException(422, "mode must be keyword, semantic, or hybrid")
-    return index.search(q.strip(), mode, page)
+    if rarity not in ("all", *rarity_ids):
+        raise HTTPException(422, "invalid rarity")
+    return index.search(q.strip(), mode, page, allowed_ids=rarity_ids.get(rarity))

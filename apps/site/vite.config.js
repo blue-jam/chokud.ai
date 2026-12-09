@@ -34,6 +34,7 @@ export default defineConfig({
       input: {
         actions: resolve(import.meta.dirname, 'pages/takahashi-actions.html'),
         gacha: resolve(import.meta.dirname, 'pages/takahashi-gacha.html'),
+        card: resolve(import.meta.dirname, 'pages/takahashi-card.html'),
       },
     },
   },

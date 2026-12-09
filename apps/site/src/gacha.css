@@ -8,6 +8,7 @@ a { color: #a5edbc; }
 .gacha-header .brand { color: #e1f4df; font-size: 20px; font-weight: 800; text-decoration: none; }
 .gacha-header > a:last-child { font-size: 14px; }
 .gacha-intro { padding: 75px 0 40px; }
+.gacha-intro.has-result { padding-bottom: 16px; }
 .eyebrow { color: #a8daba; font-size: 12px; font-weight: 800; letter-spacing: .2em; }
 h1 { margin: 12px 0 20px; font-size: clamp(42px, 9vw, 72px); letter-spacing: -.06em; }
 .gacha-intro > p:not(.eyebrow) { color: #b6cabb; line-height: 1.8; }
@@ -16,9 +17,12 @@ h1 { margin: 12px 0 20px; font-size: clamp(42px, 9vw, 72px); letter-spacing: -.0
 .gacha-intro button:active { transform: translateY(5px); box-shadow: 0 2px 0 #4d9b65; }
 .gacha-intro button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .gacha-intro button:disabled { opacity: .5; cursor: default; }
+.catalog-link { display: inline-block; margin: 8px 0 18px; }
 .draw-count { color: #96ac9c; font-size: 13px; }
 .draw-result { min-height: 280px; }
 .draw-card { border: 1px solid #52715a; border-radius: 20px; background: linear-gradient(145deg, #203529, #18271f); padding: clamp(24px, 5vw, 42px); box-shadow: 0 18px 45px #0004; animation: appear .28s ease-out; }
+.card-image { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #314639; color: #e4eee3; }
+.draw-card > .card-image { max-width: 520px; margin: 20px auto 0; }
 .draw-label { margin: 0; color: #a7eab5; font-size: 12px; font-weight: 800; letter-spacing: .15em; }
 .draw-rarity { display: inline-block; margin: 20px 0 0; padding: 6px 12px; border-radius: 100px; background: #3a6045; font-weight: 800; font-size: 13px; }
 .rarity-rare { background: #286b7e; }
@@ -28,10 +32,19 @@ h1 { margin: 12px 0 20px; font-size: clamp(42px, 9vw, 72px); letter-spacing: -.0
 .draw-card h2 { margin: 8px 0 20px; font-size: clamp(24px, 6vw, 35px); line-height: 1.4; }
 .draw-summary { white-space: pre-line; line-height: 1.8; color: #e4eee3; }
 .draw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 24px; }
+.draw-repeat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
 .share-button { display: inline-block; padding: 10px 16px; border: 1px solid #a5edbc; border-radius: 10px; color: #e1f4df; font-weight: 700; text-decoration: none; }
 .share-button:hover { background: #2b4a34; }
 .share-button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+.draw-again-button { padding: 10px 16px; border: 1px solid #a5efb4; border-radius: 10px; background: #a5efb4; color: #122819; font-weight: 800; }
+.draw-again-button:hover { background: #bbf8c6; }
+.draw-again-button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .draw-placeholder { border: 1px dashed #47614d; border-radius: 20px; padding: 80px 24px; text-align: center; color: #98ae9d; }
 .gacha-note { margin-top: 36px; color: #94a99b; font-size: 13px; line-height: 1.8; }
+.card-page-nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 52px 0 24px; }
+.card-page-nav a { padding: 11px 16px; border: 1px solid #71957a; border-radius: 10px; text-decoration: none; font-weight: 700; }
+.card-page-nav a:hover { background: #2b4a34; }
+.card-page .draw-card h1 { margin: 12px 0 20px; font-size: clamp(26px, 6vw, 40px); line-height: 1.4; letter-spacing: normal; }
+.card-page :is(a, button):focus-visible { outline: 3px solid white; outline-offset: 4px; }
 @keyframes appear { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .draw-card { animation: none; } }

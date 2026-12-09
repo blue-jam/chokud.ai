@@ -1,15 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { drawCard } from './gacha-random.js';
+import { CardImage, cardPageUrl, rarityNames } from './gacha-cards.jsx';
 import './gacha.css';
-
-const rarityNames = { normal: 'ノーマル', rare: 'レア', sr: 'SR', ssr: 'SSR' };
 
 function shareUrl(card) {
   const text = `高橋くんガチャで【${rarityNames[card.rarity]}】${card.title} を引きました！`;
   const url = new URL('https://twitter.com/intent/tweet');
   url.searchParams.set('text', text);
-  url.searchParams.set('url', window.location.href);
+  url.searchParams.set('url', new URL(cardPageUrl(card), window.location.href).href);
   return url.toString();
 }
 
@@ -18,6 +17,7 @@ function App() {
   const [loadState, setLoadState] = useState('loading');
   const [drawn, setDrawn] = useState(null);
   const [count, setCount] = useState(0);
+  const resultRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,6 +35,10 @@ function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (count > 0) resultRef.current?.scrollIntoView({ block: 'start' });
+  }, [count]);
+
   function draw() {
     if (!catalog) return;
     setDrawn(drawCard(catalog));
@@ -46,27 +50,34 @@ function App() {
       <a className="brand" href="../index.html">chokud.ai</a>
       <a href="./index.html">ページ一覧</a>
     </header>
-    <section className="gacha-intro">
+    <section className={`gacha-intro${drawn ? ' has-result' : ''}`}>
       <p className="eyebrow">ATCODER × TAKAHASHI</p>
       <h1>高橋くんガチャ</h1>
       <p>高橋くんが登場する問題から、1枚をランダムに引けます。回数制限はありません。</p>
       <button type="button" onClick={draw} disabled={loadState !== 'ready'}>ガチャを引く</button>
+      <a className="catalog-link" href="./takahashi-actions.html">高橋くんの行動を探す →</a>
       {loadState === 'loading' && <p role="status">カードを読み込み中…</p>}
       {loadState === 'error' && <p role="alert">カードを読み込めませんでした。ページを再読み込みしてください。</p>}
       <span className="draw-count">この画面で {count} 回引きました</span>
     </section>
-    <section className="draw-result" aria-live="polite" aria-atomic="true">
-      {drawn ? <article className="draw-card" key={`${drawn.task_id}-${count}`}>
-        <p className="draw-label">引いたカード</p>
-        <p className={`draw-rarity rarity-${drawn.rarity}`}>レア度: {rarityNames[drawn.rarity]}</p>
+    <section className="draw-result" ref={resultRef} aria-live="polite" aria-atomic="true">
+      {drawn ? <>
+        <article className="draw-card" key={`${drawn.task_id}-${count}`}>
+        <p className={`draw-rarity rarity-${drawn.rarity}`}>{rarityNames[drawn.rarity]}</p>
+        <CardImage card={drawn} loading="eager" />
         <p className="draw-contest">{drawn.contest}　{drawn.contest_date}</p>
         <h2>{drawn.title}</h2>
         <p className="draw-summary">{drawn.description}</p>
         <div className="draw-actions">
+          <a href={cardPageUrl(drawn)}>このカードを見る →</a>
           <a href={drawn.url} target="_blank" rel="noopener noreferrer">AtCoderで問題を見る ↗</a>
-          <a className="share-button" href={shareUrl(drawn)} target="_blank" rel="noopener noreferrer">𝕏 Xで結果をシェア ↗</a>
         </div>
-      </article> : <p className="draw-placeholder">ボタンを押すとカードがここに表示されます。</p>}
+        </article>
+        <div className="draw-repeat-actions">
+          <a className="share-button" href={shareUrl(drawn)} target="_blank" rel="noopener noreferrer">𝕏 結果をシェア ↗</a>
+          <button className="draw-again-button" type="button" onClick={draw}>続けて引く</button>
+        </div>
+      </> : <p className="draw-placeholder">ボタンを押すとカードがここに表示されます。</p>}
     </section>
     <p className="gacha-note">排出率: ノーマル 70%・レア 22%・SR 7%・SSR 1%。各レア度内は等確率です。</p>
     <p className="gacha-note">内容は出典の問題文で確認してください。抽選履歴は保存しません。</p>

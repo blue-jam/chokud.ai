@@ -20,7 +20,7 @@ npm run preview
 
 `dist/`に既存ページと`/pages/takahashi-actions.html`が出力されます。ローカルのAPIを使う場合は`VITE_API_URL=http://localhost:8000 npm run build`とします。
 
-ガチャは`/pages/takahashi-gacha.html`です。ログインや回数制限はなく、ブラウザで抽選します。948件の正式目録`apps/actions/data/gacha-catalog.json`をビルド時に検証し、ノーマル70%・レア22%・SR7%・SSR1%の確率で抽選します。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
+ガチャは`/pages/takahashi-gacha.html`、行動検索とカード一覧は`/pages/takahashi-actions.html`、個別カードは`/pages/takahashi-card-<問題ID>.html`です。個別カードのHTMLはビルド時に生成され、Xへの共有用メタタグに画像・タイトル・説明を含めます。従来の`/pages/takahashi-card.html?id=<問題ID>`も表示できます。画像は`https://images.chokud.ai/card-images-webp-v2/<問題ID>.webp`から読み込みます。ログインや回数制限はなく、ブラウザで抽選します。948件の正式目録`apps/actions/data/gacha-catalog.json`をビルド時に検証し、ノーマル70%・レア22%・SR7%・SSR1%の確率で抽選します。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
 
 Webのローカル開発では、`apps/site/`で次のコマンドを使います。APIの接続先を変えるときは開発サーバーを再起動してください。
 
@@ -69,7 +69,7 @@ docker compose -f compose.yaml -f compose.local.yaml up --build
 
 このモードでは`data/actions.json`を読み込み、変更を最短60秒間隔（既定は5分）で索引に反映します。`POLL_SECONDS=60`で間隔を変更できます。検索モデルは初回起動時に別途取得されます。
 
-公開時はComposeのAPIをHTTPSリバースプロキシの背後で動かし、`FRONTEND_ORIGIN=https://chokud.ai`を設定します。ローカルのViteプレビューからAPIを使う場合は、Compose起動時に`FRONTEND_ORIGIN=http://127.0.0.1:4173`を指定します。`DATA_URL`は公開リポジトリ`main`のJSONファイルを指し、APIは5分ごとにファイルをダウンロードしてSHA-256の差分を調べます。差分があれば索引を更新し、失敗時は前の索引を使います。GitHubのAPIキーは使いません。検索方式は`hybrid`（既定）、`keyword`、`semantic`です。埋め込みモデルは`intfloat/multilingual-e5-small`の固定リビジョンを使い、初回起動時にモデルを取得します。
+公開時はComposeのAPIをHTTPSリバースプロキシの背後で動かし、`FRONTEND_ORIGIN=https://chokud.ai`を設定します。ローカルのViteプレビューからAPIを使う場合は、Compose起動時に`FRONTEND_ORIGIN=http://127.0.0.1:4173`を指定します。`DATA_URL`は公開リポジトリ`main`のJSONファイルを指し、APIは5分ごとにファイルをダウンロードしてSHA-256の差分を調べます。差分があれば索引を更新し、失敗時は前の索引を使います。GitHubのAPIキーは使いません。検索方式は`hybrid`（既定）、`keyword`、`semantic`です。`rarity`には`all`（既定）、`normal`、`rare`、`sr`、`ssr`を指定できます。埋め込みモデルは`intfloat/multilingual-e5-small`の固定リビジョンを使い、初回起動時にモデルを取得します。
 
 サーバーでは、共通の`reverse-proxy` Dockerネットワーク作成後に次のComposeを起動します。APIのポートはホストへ公開しません。
 

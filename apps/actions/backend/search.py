@@ -91,12 +91,13 @@ class SearchIndex:
             self.source_sha = digest
             return True
 
-    def search(self, query: str, mode: str, page: int, limit: int = 20):
+    def search(self, query: str, mode: str, page: int, limit: int = 20, allowed_ids: set[str] | None = None):
         with self.lock:
             if not self.path.exists():
                 return {"items": [], "total": 0, "page": page}
             with self.connect() as db:
-                rows = [dict(r) for r in db.execute("SELECT * FROM actions")]
+                rows = [dict(r) for r in db.execute("SELECT * FROM actions")
+                        if allowed_ids is None or r["task_id"] in allowed_ids]
                 if not query:
                     ranked = sorted(rows, key=lambda x: (x["contest_date"], x["task_id"]), reverse=True)
                 else:
@@ -109,7 +110,8 @@ class SearchIndex:
                             ids = {r[0] for r in db.execute("SELECT task_id FROM action_fts WHERE title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\'", (pattern, pattern))}
                         else:
                             ids = {r["task_id"] for r in rows if query.casefold() in (r["title"] + " " + r["summary"]).casefold()}
-                        keyword = sorted((r for r in rows if r["task_id"] in ids),
+                        keyword = sorted((r for r in rows if r["task_id"] in ids
+                                          or query.casefold() in r["task_id"].casefold()),
                                          key=lambda r: r["contest_date"], reverse=True)
                         keyword.sort(key=lambda r: query.casefold() not in r["title"].casefold())
                     if mode in ("semantic", "hybrid") and rows:
