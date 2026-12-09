@@ -22,9 +22,11 @@ def test_prepare_uses_url_hash_cache_without_network(tmp_path):
     data = tmp_path / "actions.json"
     cache = tmp_path / "cache"
     cache.mkdir()
-    data.write_text(json.dumps([{"task_id": "abc001_a", "title": "A", "summary": "hint", "url": url}]))
+    data.write_text(json.dumps([{"task_id": "abc001_a", "title": "A", "summary": "hint",
+                                 "short_summary": "short", "url": url}]))
     (cache / (hashlib.sha256(url.encode()).hexdigest() + ".html")).write_text(
         '<div id="task-statement"><span class="lang-ja"><section><h3>問題文</h3><p>全文</p></section></span></div>')
     result = prepare(data, cache)
     assert result[0]["statement"] == "## 問題文\n全文"
     assert result[0]["summary_hint"] == "hint"
+    assert result[0]["short_summary"] == "short"

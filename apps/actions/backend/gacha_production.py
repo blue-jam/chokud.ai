@@ -1,76 +1,68 @@
-"""Run rarity drafting, image generation, LLM inspection, and review selection."""
+"""Run rarity drafting, image prompt creation, and image generation."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 
-from backend import card_image_audit, card_image_prompts, card_image_review
-from backend import catalog_classify, catalog_generate
-from backend.card_images import generate as generate_images, load_cards
+from backend import card_image_prompts
+from backend import catalog_classify
+from backend.card_images import configured_workflow, generate as generate_images, load_cards, load_workflow
 from backend.catalog_source import prepare
 from backend.collector import load_env_file
-from backend.localai_client import LocalAIClient
+from backend.comfy_client import ComfyClient
 
 
-def run(sources: list[dict], *, lm_url: str, lm_model: str, vision_model: str,
-        localai_url: str, image_model: str, style: str, image_version: str,
-        size: str, step: int | None, sample_size: int, seed: int,
-        work_dir: Path, verify_model: str | None = None, lm_workers: int = 4,
-        lm_token: str = "", localai_token: str = "") -> dict:
+def run(sources: list[dict], *, lm_url: str, lm_model: str,
+        comfyui_url: str, image_model: str, workflow: dict, positive_node: str,
+        negative_node: str,
+        seed_node: str, output_node: str, size_node: str, step_node: str,
+        style: str, image_version: str,
+        size: str, step: int | None,
+        work_dir: Path, lm_workers: int = 4,
+        lm_token: str = "", comfyui_token: str = "",
+        prompt_model_overrides: dict[str, str] | None = None) -> dict:
     selected_ids = {source["task_id"] for source in sources}
     if not selected_ids:
         raise ValueError("No source tasks selected")
     work_dir.mkdir(parents=True, exist_ok=True)
     classifications = work_dir / "catalog-classifications"
-    rarities = work_dir / "catalog-rarities"
     prompts = work_dir / "card-image-prompts"
     prompt_file = work_dir / "generated-image-prompts.json"
-    images = work_dir / "card-images"
-    audits = work_dir / "card-image-audits"
+    images = work_dir / f"card-images-comfyui-{image_version}"
 
-    with LocalAIClient(localai_url, localai_token) as client:
+    with ComfyClient(comfyui_url, comfyui_token) as client:
         client.check()
 
-    print("1/5 レア度候補を生成", flush=True)
+    print("1/3 レア度候補を生成", flush=True)
     catalog_classify.run(sources, classifications, url=lm_url, model=lm_model,
                          token=lm_token, workers=lm_workers)
-    catalog_generate.run(sources, rarities, url=lm_url, model=verify_model or lm_model,
-                         token=lm_token, classifications_dir=classifications,
-                         classification_model=lm_model, workers=lm_workers)
 
-    print("2/5 画像用プロンプトを生成", flush=True)
-    card_image_prompts.generate(sources, prompts, url=lm_url, model=lm_model,
-                                style=style, token=lm_token, workers=lm_workers)
-    card_image_prompts.export_drafts(sources, prompts, prompt_file, style, selected_ids)
+    print("2/3 画像用プロンプトを生成", flush=True)
+    failed_prompt_ids = card_image_prompts.generate(
+        sources, prompts, url=lm_url, model=lm_model,
+        style=style, token=lm_token, workers=lm_workers,
+        model_overrides=prompt_model_overrides) or set()
+    selected_ids -= failed_prompt_ids
+    ready_sources = [source for source in sources if source["task_id"] in selected_ids]
+    if not ready_sources:
+        result = {"image_count": 0, "failed_prompt_task_ids": sorted(failed_prompt_ids)}
+        print(f"画像用プロンプトは全件失敗。失敗 {len(failed_prompt_ids)} 件。", flush=True)
+        return result
+    card_image_prompts.export_drafts(ready_sources, prompts, prompt_file, style, selected_ids)
 
-    print("3/5 LocalAI で画像を生成", flush=True)
-    with LocalAIClient(localai_url, localai_token) as client:
+    print("3/3 ComfyUI で画像を生成", flush=True)
+    with ComfyClient(comfyui_url, comfyui_token) as client:
         generate_images(load_cards(prompt_file), client, version=image_version,
-                        model_id=image_model, size=size, step=step, output_dir=images)
+                        template=workflow, model_id=image_model, size=size, step=step,
+                        positive_node=positive_node, negative_node=negative_node,
+                        seed_node=seed_node,
+                        output_node=output_node, size_node=size_node, step_node=step_node,
+                        output_dir=images)
 
-    print("4/5 画像を LLM で検査", flush=True)
-    card_image_audit.audit(sources, images, prompts, audits, url=lm_url,
-                           model=vision_model, token=lm_token, workers=lm_workers)
-
-    print("5/5 人手確認の対象を選択", flush=True)
-    rarities_by_id = {}
-    rarity_flags = []
-    for source in sources:
-        candidate = json.loads((rarities / f"{source['task_id']}.json").read_text(encoding="utf-8"))
-        rarities_by_id[source["task_id"]] = candidate["rarity"]
-        if candidate.get("llm_flagged") or candidate.get("classification_disagreed"):
-            rarity_flags.append(source["task_id"])
-    plan = card_image_review.review_plan(images, audits, sample_size=sample_size, seed=seed,
-                                         rarities=rarities_by_id, task_ids=selected_ids)
-    plan["rarity_flagged_task_ids"] = sorted(rarity_flags)
-    plan["rarity_check_task_ids"] = sorted(set(rarity_flags) | set(plan["sampled_task_ids"]))
-    plan_path = work_dir / "check-plan.json"
-    plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"完了: {plan['image_count']} 枚。画像検出 {len(plan['flagged_task_ids'])} 件、"
-          f"レア度要確認 {len(rarity_flags)} 件、抜き取り {len(plan['sampled_task_ids'])} 件。"
-          f"確認対象: {plan_path}", flush=True)
-    return plan
+    result = {"image_count": len(ready_sources),
+              "failed_prompt_task_ids": sorted(failed_prompt_ids)}
+    print(f"完了: {result['image_count']} 枚。プロンプト失敗 {len(failed_prompt_ids)} 件。", flush=True)
+    return result
 
 
 def main():
@@ -83,25 +75,47 @@ def main():
     parser.add_argument("--task-id", help="Process one task for a trial")
     parser.add_argument("--work-dir", type=Path, default=Path(".cache/gacha-production"))
     parser.add_argument("--style-file", type=Path, default=card_image_prompts.STYLE_FILE)
-    parser.add_argument("--image-version", default="v1")
-    parser.add_argument("--size", default="512x512")
-    parser.add_argument("--step", type=int, default=30)
-    parser.add_argument("--sample-size", type=int, default=20)
+    parser.add_argument("--image-version", default="v2")
+    parser.add_argument("--workflow", type=Path, default=Path(setting("COMFYUI_WORKFLOW", "data/comfy-workflow-api.json")))
+    parser.add_argument("--positive-node", default=setting("COMFYUI_POSITIVE_NODE"))
+    parser.add_argument("--negative-node", default=setting("COMFYUI_NEGATIVE_NODE", "7"))
+    parser.add_argument("--seed-node", default=setting("COMFYUI_SEED_NODE"))
+    parser.add_argument("--output-node", default=setting("COMFYUI_OUTPUT_NODE"))
+    parser.add_argument("--size-node", default=setting("COMFYUI_SIZE_NODE", ""))
+    parser.add_argument("--step-node", default=setting("COMFYUI_STEP_NODE", ""))
+    parser.add_argument("--size", default="1024x1024")
+    parser.add_argument("--step", type=int, default=28)
     parser.add_argument("--lm-workers", type=int, default=4,
                         help="Concurrent LM Studio requests per stage (1-4)")
-    parser.add_argument("--seed", type=int, default=20261209)
     args = parser.parse_args()
-    if args.limit < 0 or args.sample_size < 1 or not 1 <= args.lm_workers <= 4:
-        parser.error("--limit must be nonnegative, --sample-size positive, and --lm-workers between 1 and 4")
+    if args.limit < 0 or not 1 <= args.lm_workers <= 4:
+        parser.error("--limit must be nonnegative and --lm-workers between 1 and 4")
     config = {"LM_STUDIO_MODEL": setting("LM_STUDIO_MODEL"),
-              "LM_STUDIO_VISION_MODEL": setting("LM_STUDIO_VISION_MODEL"),
-              "LOCALAI_URL": setting("LOCALAI_URL"), "LOCALAI_MODEL": setting("LOCALAI_MODEL")}
+              "COMFYUI_URL": setting("COMFYUI_URL"), "COMFYUI_MODEL": setting("COMFYUI_MODEL"),
+              "COMFYUI_WORKFLOW": args.workflow, "COMFYUI_POSITIVE_NODE": args.positive_node,
+              "COMFYUI_NEGATIVE_NODE": args.negative_node,
+              "COMFYUI_SEED_NODE": args.seed_node, "COMFYUI_OUTPUT_NODE": args.output_node,
+              "COMFYUI_SIZE_NODE": args.size_node, "COMFYUI_STEP_NODE": args.step_node}
     missing = [key for key, value in config.items() if not value]
     if missing:
         parser.error("Set these values in apps/actions/.env: " + ", ".join(missing))
+    try:
+        workflow = load_workflow(args.workflow)
+        configured_workflow(workflow, positive_node=args.positive_node,
+            negative_node=args.negative_node, negative_prompt="test",
+            seed_node=args.seed_node, output_node=args.output_node,
+            size_node=args.size_node, step_node=args.step_node,
+            prompt="test", seed=1, size=args.size, step=args.step)
+    except ValueError as exc:
+        parser.error(str(exc))
     style = args.style_file.read_text(encoding="utf-8").strip()
     if not style:
         parser.error("Style file must not be empty")
+    try:
+        prompt_model_overrides = card_image_prompts.parse_model_overrides(
+            setting("LM_STUDIO_PROMPT_MODEL_OVERRIDES", ""))
+    except ValueError as exc:
+        parser.error(str(exc))
     sources = prepare()
     if args.task_id:
         sources = [source for source in sources if source["task_id"] == args.task_id]
@@ -110,13 +124,16 @@ def main():
     elif args.limit:
         sources = sources[:args.limit]
     run(sources, lm_url=setting("LM_STUDIO_URL", "http://127.0.0.1:1234/v1"),
-        lm_model=config["LM_STUDIO_MODEL"], vision_model=config["LM_STUDIO_VISION_MODEL"],
-        verify_model=setting("LM_STUDIO_VERIFY_MODEL", config["LM_STUDIO_MODEL"]),
-        localai_url=config["LOCALAI_URL"], image_model=config["LOCALAI_MODEL"],
+        lm_model=config["LM_STUDIO_MODEL"],
+        comfyui_url=config["COMFYUI_URL"], image_model=config["COMFYUI_MODEL"],
+        workflow=workflow, positive_node=args.positive_node,
+        negative_node=args.negative_node, seed_node=args.seed_node,
+        output_node=args.output_node, size_node=args.size_node, step_node=args.step_node,
         style=style, image_version=args.image_version, size=args.size, step=args.step,
-        sample_size=args.sample_size, seed=args.seed, work_dir=args.work_dir,
+        work_dir=args.work_dir,
         lm_workers=args.lm_workers,
-        lm_token=setting("LM_STUDIO_BEARER_TOKEN", ""), localai_token=setting("LOCALAI_TOKEN", ""))
+        lm_token=setting("LM_STUDIO_BEARER_TOKEN", ""), comfyui_token=setting("COMFYUI_TOKEN", ""),
+        prompt_model_overrides=prompt_model_overrides)
 
 
 if __name__ == "__main__":

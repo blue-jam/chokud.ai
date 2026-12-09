@@ -1,11 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const site = resolve(import.meta.dirname, '..');
 const source = resolve(site, '../actions/data/actions.json');
 const catalogSource = resolve(site, '../actions/data/gacha-catalog.json');
-const previewRaritiesSource = resolve(site, '../actions/data/gacha-preview-rarities.json');
 const destination = resolve(site, 'legacy/assets/gacha-cards.json');
 const actions = JSON.parse(await readFile(source, 'utf8'));
 if (!Array.isArray(actions)) throw new Error('actions.json must be an array');
@@ -26,42 +24,34 @@ const cards = actions.map((action) => {
   return { task_id, title, description, url, contest: contest || '', contest_date };
 });
 
-const previewRarities = JSON.parse(await readFile(previewRaritiesSource, 'utf8'));
-if (Object.keys(previewRarities).length !== cards.length
-    || cards.some((card) => !['normal', 'rare', 'sr', 'ssr'].includes(previewRarities[card.task_id]))) {
-  throw new Error('Preview rarities must cover every card');
+const sourceCatalog = JSON.parse(await readFile(catalogSource, 'utf8'));
+if (!sourceCatalog || !Array.isArray(sourceCatalog.cards) || !sourceCatalog.version) {
+  throw new Error('Invalid gacha catalog');
 }
-let catalog = { mode: 'preview', cards: cards.map((card) => ({ ...card, rarity: previewRarities[card.task_id] })) };
-if (existsSync(catalogSource)) {
-  const sourceCatalog = JSON.parse(await readFile(catalogSource, 'utf8'));
-  if (!sourceCatalog || !Array.isArray(sourceCatalog.cards) || !sourceCatalog.version) {
-    throw new Error('Invalid gacha catalog');
+const sourceById = new Map(cards.map((card) => [card.task_id, card]));
+const catalogById = new Map();
+for (const card of sourceCatalog.cards) {
+  if (catalogById.has(card.task_id) || !sourceById.has(card.task_id)) {
+    throw new Error(`Unknown or duplicate catalog card: ${card.task_id}`);
   }
-  const sourceById = new Map(cards.map((card) => [card.task_id, card]));
-  const catalogById = new Map();
-  for (const card of sourceCatalog.cards) {
-    if (catalogById.has(card.task_id) || !sourceById.has(card.task_id)) {
-      throw new Error(`Unknown or duplicate catalog card: ${card.task_id}`);
-    }
-    if (!['normal', 'rare', 'sr', 'ssr'].includes(card.rarity)
-        || typeof card.description !== 'string' || !card.description.trim()
-        || (debutTasks.has(card.task_id) && card.rarity !== 'ssr')
-        || card.source_url !== sourceById.get(card.task_id).url) {
-      throw new Error(`Invalid catalog card: ${card.task_id}`);
-    }
-    catalogById.set(card.task_id, card);
+  if (!['normal', 'rare', 'sr', 'ssr'].includes(card.rarity)
+      || typeof card.description !== 'string' || !card.description.trim()
+      || (debutTasks.has(card.task_id) && card.rarity !== 'ssr')
+      || card.source_url !== sourceById.get(card.task_id).url) {
+    throw new Error(`Invalid catalog card: ${card.task_id}`);
   }
-  if (catalogById.size !== cards.length) throw new Error('Catalog is incomplete');
-  const published = cards.map((base) => {
-    const card = catalogById.get(base.task_id);
-    return { ...base, description: card.description, rarity: card.rarity };
-  });
-  const weights = { normal: 7000, rare: 2200, sr: 700, ssr: 100 };
-  for (const rarity of Object.keys(weights)) {
-    if (!published.some((card) => card.rarity === rarity)) throw new Error(`No published ${rarity} cards`);
-  }
-  catalog = { mode: 'published', version: sourceCatalog.version, weights, cards: published };
+  catalogById.set(card.task_id, card);
 }
+if (catalogById.size !== cards.length) throw new Error('Catalog is incomplete');
+const published = cards.map((base) => {
+  const card = catalogById.get(base.task_id);
+  return { ...base, description: card.description, rarity: card.rarity };
+});
+const weights = { normal: 7000, rare: 2200, sr: 700, ssr: 100 };
+for (const rarity of Object.keys(weights)) {
+  if (!published.some((card) => card.rarity === rarity)) throw new Error(`No published ${rarity} cards`);
+}
+const catalog = { mode: 'published', version: sourceCatalog.version, weights, cards: published };
 
 await writeFile(destination, JSON.stringify(catalog));
 console.log(`Prepared ${cards.length} gacha cards (${catalog.mode})`);

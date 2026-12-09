@@ -46,7 +46,8 @@ def prepare(data_path: Path = DATA, cache_dir: Path = CACHE) -> list[dict]:
             raise FileNotFoundError(f"Missing AtCoder cache for {task_id}: {cache_file}")
         language, statement = full_statement(cache_file.read_text(encoding="utf-8"))
         result.append({"task_id": task_id, "title": action["title"], "url": url,
-                       "summary_hint": action["summary"], "language": language,
+                       "summary_hint": action["summary"], "short_summary": action.get("short_summary", ""),
+                       "language": language,
                        "statement": statement,
                        "statement_sha256": hashlib.sha256(statement.encode()).hexdigest()})
     return result

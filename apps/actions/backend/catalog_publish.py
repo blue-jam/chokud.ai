@@ -5,9 +5,66 @@ import hashlib
 import json
 from pathlib import Path
 
-from backend.catalog_generate import DEBUT
+from backend.catalog_constants import DEBUT
 from backend.catalog_source import prepare
 from backend.rarity_decisions import DECISIONS, load_decisions
+
+
+def publish_classifications(sources: list[dict], classifications_dir: Path,
+                            version: str, decisions_path: Path = DECISIONS) -> dict:
+    """Build the production catalog directly from first-pass classifications."""
+    if not version or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in version):
+        raise ValueError("Invalid catalog version")
+    expected = {source["task_id"]: source for source in sources}
+    paths = list(classifications_dir.glob("*.json"))
+    if len(paths) != len(expected) or {path.stem for path in paths} != set(expected):
+        raise ValueError("Classification does not cover every source task exactly once")
+    decisions = load_decisions(sources, decisions_path)
+    cards = []
+    for task_id, source in expected.items():
+        row = json.loads((classifications_dir / f"{task_id}.json").read_text(encoding="utf-8"))
+        if (row.get("task_id") != task_id or row.get("statement_sha256") != source["statement_sha256"]
+                or row.get("suggested_rarity") not in {"normal", "rare", "sr", "ssr"}
+                or not isinstance(row.get("model_id"), str) or not row["model_id"]):
+            raise ValueError(f"Invalid classification: {task_id}")
+        description = source.get("short_summary", "").strip()
+        if not description:
+            raise ValueError(f"Missing short_summary: {task_id}")
+        debut = DEBUT.get(task_id)
+        rarity = "ssr" if debut else row["suggested_rarity"]
+        evidence = row.get("rule_evidence", [])
+        reason = f"一次分類: {row['suggested_rarity']}。"
+        if evidence:
+            reason += " 根拠語: " + "、".join(evidence) + "。"
+        if debut:
+            reason += " 初登場特例。"
+        statement = source["statement"]
+        card = {"task_id": task_id, "title": source["title"], "description": description,
+                "source_url": source["url"], "rarity": rarity, "rarity_reason": reason,
+                "character_tags": [tag for tag, names in (
+                    ("aoki", ("青木くん", "青木君")), ("snuke", ("すぬけくん", "すぬけ君")),
+                    ("rng", ("りんごさん",))) if any(name in statement for name in names)],
+                "theme_tags": [tag for tag, term in (("king", "王様"), ("magic", "魔法"),
+                    ("robot_vacuum", "ロボット掃除機")) if term in statement],
+                "debut_category": debut[0] if debut else None,
+                "debut_contest_id": debut[1] if debut else None,
+                "statement_sha256": source["statement_sha256"],
+                "prompt_version": row.get("prompt_version", ""),
+                "prompt_sha256": row.get("prompt_sha256", ""), "model_id": row["model_id"]}
+        if task_id in decisions:
+            decision = decisions[task_id]
+            card["rarity"] = decision["rarity"]
+            card["rarity_reason"] = decision["reason"]
+            card["manual_rarity_review"] = {"source_quote": decision["source_quote"],
+                                            "reason": decision["reason"]}
+        cards.append(card)
+    counts = {rarity: sum(card["rarity"] == rarity for card in cards)
+              for rarity in ("normal", "rare", "sr", "ssr")}
+    if any(count == 0 for count in counts.values()):
+        raise ValueError(f"Each rarity needs at least one card: {counts}")
+    input_hash = hashlib.sha256(json.dumps([(row["task_id"], row["statement_sha256"])
+                                            for row in sources], ensure_ascii=False).encode()).hexdigest()
+    return {"version": version, "input_sha256": input_hash, "counts": counts, "cards": cards}
 
 
 def publish(sources: list[dict], candidates_dir: Path, version: str, decisions_path: Path = DECISIONS) -> dict:
@@ -58,11 +115,11 @@ def publish(sources: list[dict], candidates_dir: Path, version: str, decisions_p
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidates-dir", type=Path, default=Path(".cache/catalog-verified"))
+    parser.add_argument("--classifications-dir", type=Path, default=Path(".cache/catalog-classifications-v2"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--output", type=Path, default=Path("data/gacha-catalog.json"))
     args = parser.parse_args()
-    catalog = publish(prepare(), args.candidates_dir, args.version)
+    catalog = publish_classifications(prepare(), args.classifications_dir, args.version)
     args.output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Published {len(catalog['cards'])} cards: {catalog['counts']}")
 

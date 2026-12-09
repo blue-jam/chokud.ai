@@ -12,7 +12,6 @@ export function randomIndex(length) {
 }
 
 export function drawCard(catalog, choose = randomIndex) {
-  if (catalog.mode === 'preview') return catalog.cards[choose(catalog.cards.length)];
   const roll = choose(10000);
   let boundary = 0;
   for (const rarity of ['normal', 'rare', 'sr', 'ssr']) {

@@ -12,7 +12,3 @@ test('published weights select each rarity at its boundary', () => {
   }
 });
 
-test('preview uses uniform draw among source cards', () => {
-  const cards = [{ task_id: 'a' }, { task_id: 'b' }];
-  assert.equal(drawCard({ mode: 'preview', cards }, () => 1), cards[1]);
-});

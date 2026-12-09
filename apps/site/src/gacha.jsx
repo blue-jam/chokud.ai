@@ -27,7 +27,7 @@ function App() {
         return response.json();
       })
       .then((data) => {
-        if (!Array.isArray(data.cards) || data.cards.length === 0 || !['preview', 'published'].includes(data.mode)) throw new Error('Invalid catalog');
+        if (!Array.isArray(data.cards) || data.cards.length === 0 || data.mode !== 'published') throw new Error('Invalid catalog');
         setCatalog(data);
         setLoadState('ready');
       })
@@ -68,8 +68,7 @@ function App() {
         </div>
       </article> : <p className="draw-placeholder">ボタンを押すとカードがここに表示されます。</p>}
     </section>
-    {catalog?.mode === 'published' ? <p className="gacha-note">排出率: ノーマル 70%・レア 22%・SR 7%・SSR 1%。各レア度内は等確率です。</p>
-      : <p className="gacha-note">現在は目録の審査中です。{catalog?.cards.length ?? '公開中の'} 種から等確率で抽選するプレビューを表示しています。</p>}
+    <p className="gacha-note">排出率: ノーマル 70%・レア 22%・SR 7%・SSR 1%。各レア度内は等確率です。</p>
     <p className="gacha-note">内容は出典の問題文で確認してください。抽選履歴は保存しません。</p>
   </main>;
 }

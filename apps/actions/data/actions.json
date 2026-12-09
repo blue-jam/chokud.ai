@@ -1940,7 +1940,8 @@
     "contest_date": "2018-11-23",
     "statement_sha256": "4d677778eba4249d1e2861fb5fba873d68451431708759e0db25c76ff39a861f",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "飼い犬BISCOに贈られた100枚のチップ"
   },
   {
     "task_id": "ddcc2018_qual_d",
@@ -2023,7 +2024,8 @@
     "contest_date": "2018-12-02",
     "statement_sha256": "415f055da9701894e77a7ba6633d4551b4c645dced68e4eb4ae8414e789eff85",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋くんが七五三で祝われる年齢か判定"
   },
   {
     "task_id": "agc029_b",
@@ -3654,7 +3656,8 @@
     "contest_date": "2020-05-03",
     "statement_sha256": "ffd8a8d5806e5d14c23268500acfa5adbda5a5bebbc03156ff926285f99aa462",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋君がお菓子を持たないすぬけ君にいたずらする"
   },
   {
     "task_id": "abc167_a",
@@ -3953,7 +3956,8 @@
     "contest_date": "2020-09-26",
     "statement_sha256": "7b150c8fdd3518ede1735643111e9ebd035d6056bcfd99552cb044df72fbd40b",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋君が好きな整数の範囲を調べる"
   },
   {
     "task_id": "arc104_a",
@@ -4540,7 +4544,8 @@
     "contest_date": "2021-04-10",
     "statement_sha256": "bb34e2b8850f1428897ad35f66bbe31f149b01d6da2a99f10b5134c815212f80",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋君が円形都市に道路を新設する"
   },
   {
     "task_id": "abc198_c",
@@ -6483,7 +6488,8 @@
     "contest_date": "2022-07-03",
     "statement_sha256": "2901038312f9b223cd81b9517be74eca177fd8b3facdc1f67b6033b0f05a3bc4",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋社長がケーキを直線で切り分ける"
   },
   {
     "task_id": "abc259_a",
@@ -7346,7 +7352,8 @@
     "contest_date": "2023-03-04",
     "statement_sha256": "8a9ad59b421c8c9d89c620082c86de730de47eaa88fa0e2bbda69d96e0d28510",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋君が荷物を順番に箱へ入れる"
   },
   {
     "task_id": "past202303_n",
@@ -8605,7 +8612,8 @@
     "contest_date": "2024-05-04",
     "statement_sha256": "075be10a5628605557cb7904c4b147533775459615521bb419cf616c6fe65a56",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋君がAtCoder線で駅Xから駅Yへ移動する"
   },
   {
     "task_id": "abc352_b",
@@ -9456,7 +9464,8 @@
     "contest_date": "2024-12-14",
     "statement_sha256": "1dc24e06faef32cb15af143341769361d47c4827899d632cbfcdfbbac3d4b133",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋くんがコンテストの順位を決める"
   },
   {
     "task_id": "abc384_e",
@@ -9647,7 +9656,8 @@
     "contest_date": "2025-03-22",
     "statement_sha256": "583150858cf2f97381bac262fc839d0584a4c7b19fb3133f30736b5944c7b039",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋君が立つ位置に煙があるか判定する"
   },
   {
     "task_id": "abc398_e",
@@ -10354,7 +10364,8 @@
     "contest_date": "2025-11-08",
     "statement_sha256": "7e1304f795cd4f4e3a931d3baf5789bdbecc3c5a9041b519b9b35c4c6eb5ea16",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6"
+    "summary_prompt_sha256": "a9a1f577363c22197582794782892bbcd4a9cba7305221340beb81bdc30018d6",
+    "short_summary": "高橋くんがロボットの部品を配置する"
   },
   {
     "task_id": "abc431_e",
@@ -10641,7 +10652,8 @@
     "contest_date": "2026-03-14",
     "statement_sha256": "ef98047dfc6874e260a0409083107ccf86a23172c3e5c7c00c5e77cb86fdc472",
     "summarized_on": "2026-12-08",
-    "summary_prompt_sha256": "e9ec07f92b262a42fffa4094582fcc110544010374514a801aad1a22bf1c6ab8"
+    "summary_prompt_sha256": "e9ec07f92b262a42fffa4094582fcc110544010374514a801aad1a22bf1c6ab8",
+    "short_summary": "格子状王国の全区画を順に訪れる"
   },
   {
     "task_id": "abc451_a",

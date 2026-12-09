@@ -10,7 +10,7 @@ import time
 
 import httpx
 
-from backend.catalog_generate import DEBUT
+from backend.catalog_constants import DEBUT
 from backend.catalog_source import prepare
 from backend.collector import load_env_file
 from backend.parallel import map_batches

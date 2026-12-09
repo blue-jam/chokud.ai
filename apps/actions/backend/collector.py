@@ -79,8 +79,12 @@ def load_env_file() -> dict[str, str]:
         key, value = line.split("=", 1)
         key, value = key.strip(), value.strip()
         if key not in {"LM_STUDIO_URL", "LM_STUDIO_BEARER_TOKEN", "LM_STUDIO_MODEL",
-                       "LM_STUDIO_MATH_MODEL", "LM_STUDIO_VERIFY_MODEL", "LM_STUDIO_VISION_MODEL",
-                       "LOCALAI_URL", "LOCALAI_MODEL", "LOCALAI_TOKEN"}:
+                       "LM_STUDIO_PROMPT_MODEL_OVERRIDES",
+                       "LM_STUDIO_MATH_MODEL", "LM_STUDIO_VISION_MODEL",
+                       "COMFYUI_URL", "COMFYUI_MODEL", "COMFYUI_WORKFLOW",
+                       "COMFYUI_POSITIVE_NODE", "COMFYUI_NEGATIVE_NODE",
+                       "COMFYUI_SEED_NODE", "COMFYUI_OUTPUT_NODE",
+                       "COMFYUI_SIZE_NODE", "COMFYUI_STEP_NODE", "COMFYUI_TOKEN"}:
             continue
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]
