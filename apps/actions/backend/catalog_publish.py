@@ -1,4 +1,4 @@
-"""Validate reviewed LM Studio candidates and build the public rarity catalog."""
+"""Validate generated LM Studio candidates and build the public rarity catalog."""
 
 import argparse
 import hashlib
@@ -24,7 +24,7 @@ def publish(sources: list[dict], candidates_dir: Path, version: str, decisions_p
     for task_id, source in expected.items():
         card = json.loads((candidates_dir / f"{task_id}.json").read_text(encoding="utf-8"))
         debut = DEBUT.get(task_id)
-        if (card.get("task_id") != task_id or card.get("review_status") != "approved"
+        if (card.get("task_id") != task_id
                 or card.get("source_url") != source["url"]
                 or card.get("statement_sha256") != source["statement_sha256"]
                 or card.get("rarity") not in {"normal", "rare", "sr", "ssr"}
@@ -37,14 +37,14 @@ def publish(sources: list[dict], candidates_dir: Path, version: str, decisions_p
                 or card.get("title") != source["title"]
                 or (card.get("debut_category"), card.get("debut_contest_id")) != (debut or (None, None))
                 or (debut and card["rarity"] != "ssr")):
-            raise ValueError(f"Unapproved or inconsistent card: {task_id}")
+            raise ValueError(f"Inconsistent card: {task_id}")
         if task_id in decisions and (card["rarity"] != decisions[task_id]["rarity"]
                                      or card["rarity_reason"] != decisions[task_id]["reason"]
                                      or card.get("manual_rarity_review", {}).get("source_quote") != decisions[task_id]["source_quote"]):
             raise ValueError(f"Rarity review decision is not applied: {task_id}")
         cards.append({key: card[key] for key in ("task_id", "title", "description", "source_url", "rarity",
                                                     "rarity_reason", "character_tags", "theme_tags",
-                                                    "debut_category", "debut_contest_id", "review_status",
+                                                    "debut_category", "debut_contest_id",
                                                     "statement_sha256", "prompt_version", "prompt_sha256", "model_id")})
         if card.get("manual_rarity_review"):
             cards[-1]["manual_rarity_review"] = card["manual_rarity_review"]
@@ -64,7 +64,7 @@ def main():
     args = parser.parse_args()
     catalog = publish(prepare(), args.candidates_dir, args.version)
     args.output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Published {len(catalog['cards'])} reviewed cards: {catalog['counts']}")
+    print(f"Published {len(catalog['cards'])} cards: {catalog['counts']}")
 
 
 if __name__ == "__main__":

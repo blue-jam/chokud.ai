@@ -68,7 +68,7 @@ def parse_date(value: str) -> date:
 
 
 def load_env_file() -> dict[str, str]:
-    """Read collector settings from apps/actions/.env without changing process environment."""
+    """Read app settings from apps/actions/.env without changing process environment."""
     if not ENV_FILE.exists():
         return {}
     settings = {}
@@ -79,7 +79,8 @@ def load_env_file() -> dict[str, str]:
         key, value = line.split("=", 1)
         key, value = key.strip(), value.strip()
         if key not in {"LM_STUDIO_URL", "LM_STUDIO_BEARER_TOKEN", "LM_STUDIO_MODEL",
-                       "LM_STUDIO_MATH_MODEL"}:
+                       "LM_STUDIO_MATH_MODEL", "LM_STUDIO_VERIFY_MODEL", "LM_STUDIO_VISION_MODEL",
+                       "LOCALAI_URL", "LOCALAI_MODEL", "LOCALAI_TOKEN"}:
             continue
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]

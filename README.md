@@ -20,7 +20,7 @@ npm run preview
 
 `dist/`に既存ページと`/pages/takahashi-actions.html`が出力されます。ローカルのAPIを使う場合は`VITE_API_URL=http://localhost:8000 npm run build`とします。
 
-ガチャは`/pages/takahashi-gacha.html`です。ログインや回数制限はなく、ブラウザで抽選します。現在は既存の948件を等確率で引くプレビューです。審査済み目録`apps/actions/data/gacha-catalog.json`が揃うと、ビルド時に検証してノーマル70%・レア22%・SR7%・SSR1%の抽選に切り替わります。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
+ガチャは`/pages/takahashi-gacha.html`です。ログインや回数制限はなく、ブラウザで抽選します。現在は既存の948件を等確率で引くプレビューです。正式目録`apps/actions/data/gacha-catalog.json`が揃うと、ビルド時に検証してノーマル70%・レア22%・SR7%・SSR1%の抽選に切り替わります。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
 
 Webのローカル開発では、`apps/site/`で次のコマンドを使います。APIの接続先を変えるときは開発サーバーを再起動してください。
 
@@ -39,7 +39,7 @@ GitHub Pagesの公開元を **GitHub Actions** に変更し、リポジトリ変
 
 ### ガチャ目録と画像の準備
 
-カードのレア度候補は LM Studio を使い、AtCoder のキャッシュ済み問題文全文から生成します。生成した候補は未審査のため、原文との照合を終えて `review_status` を `approved` にするまで公開できません。初登場特例の11件は SSR に固定します。コマンドとリモート ComfyUI の接続方法は [ガチャ制作手順](docs/gacha-production.md) を参照してください。
+カードのレア度候補、画像用プロンプト、LocalAI での画像生成、LM Studio の画像検査を一つのコマンドで実行します。生成結果を機械検査し、検出分と抜き取り分を原文と照合してから公開します。初登場特例の11件は SSR に固定します。実行方法は [ガチャ制作手順](docs/gacha-production.md) を参照してください。
 
 Python依存関係には`uv`を使います。LM Studioのローカルサーバーを起動してから実行します。collectorは開始時に要約用と数式整形用のモデルを`takahashi-`で始まる専用インスタンスとして読み込み、TTLを設定せず、処理の終了時にアンロードします。数式整形ではthinkingをオフにします。
 `apps/actions/.env.example`を`apps/actions/.env`にコピーし、`LM_STUDIO_MODEL`に要約用モデルのIDを設定します。数式整形に別のモデルを使う場合は`LM_STUDIO_MATH_MODEL`にそのIDを設定します。空欄なら要約用モデルを使います。接続先は`LM_STUDIO_URL`、Bearerトークンは`LM_STUDIO_BEARER_TOKEN`で設定できます。トークンが不要なら空欄にしてください。環境変数は`.env`より優先され、`--lm-url`と`--model`は各設定より優先されます。

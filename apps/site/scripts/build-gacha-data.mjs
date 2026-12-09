@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const site = resolve(import.meta.dirname, '..');
 const source = resolve(site, '../actions/data/actions.json');
-const approvedSource = resolve(site, '../actions/data/gacha-catalog.json');
+const catalogSource = resolve(site, '../actions/data/gacha-catalog.json');
 const previewRaritiesSource = resolve(site, '../actions/data/gacha-preview-rarities.json');
 const destination = resolve(site, 'legacy/assets/gacha-cards.json');
 const actions = JSON.parse(await readFile(source, 'utf8'));
@@ -32,35 +32,35 @@ if (Object.keys(previewRarities).length !== cards.length
   throw new Error('Preview rarities must cover every card');
 }
 let catalog = { mode: 'preview', cards: cards.map((card) => ({ ...card, rarity: previewRarities[card.task_id] })) };
-if (existsSync(approvedSource)) {
-  const approved = JSON.parse(await readFile(approvedSource, 'utf8'));
-  if (!approved || !Array.isArray(approved.cards) || !approved.version) {
-    throw new Error('Invalid approved gacha catalog');
+if (existsSync(catalogSource)) {
+  const sourceCatalog = JSON.parse(await readFile(catalogSource, 'utf8'));
+  if (!sourceCatalog || !Array.isArray(sourceCatalog.cards) || !sourceCatalog.version) {
+    throw new Error('Invalid gacha catalog');
   }
   const sourceById = new Map(cards.map((card) => [card.task_id, card]));
-  const approvedById = new Map();
-  for (const card of approved.cards) {
-    if (approvedById.has(card.task_id) || !sourceById.has(card.task_id)) {
-      throw new Error(`Unknown or duplicate approved card: ${card.task_id}`);
+  const catalogById = new Map();
+  for (const card of sourceCatalog.cards) {
+    if (catalogById.has(card.task_id) || !sourceById.has(card.task_id)) {
+      throw new Error(`Unknown or duplicate catalog card: ${card.task_id}`);
     }
-    if (card.review_status !== 'approved' || !['normal', 'rare', 'sr', 'ssr'].includes(card.rarity)
+    if (!['normal', 'rare', 'sr', 'ssr'].includes(card.rarity)
         || typeof card.description !== 'string' || !card.description.trim()
         || (debutTasks.has(card.task_id) && card.rarity !== 'ssr')
         || card.source_url !== sourceById.get(card.task_id).url) {
-      throw new Error(`Invalid approved card: ${card.task_id}`);
+      throw new Error(`Invalid catalog card: ${card.task_id}`);
     }
-    approvedById.set(card.task_id, card);
+    catalogById.set(card.task_id, card);
   }
-  if (approvedById.size !== cards.length) throw new Error('Approved catalog is incomplete');
+  if (catalogById.size !== cards.length) throw new Error('Catalog is incomplete');
   const published = cards.map((base) => {
-    const card = approvedById.get(base.task_id);
+    const card = catalogById.get(base.task_id);
     return { ...base, description: card.description, rarity: card.rarity };
   });
   const weights = { normal: 7000, rare: 2200, sr: 700, ssr: 100 };
   for (const rarity of Object.keys(weights)) {
-    if (!published.some((card) => card.rarity === rarity)) throw new Error(`No approved ${rarity} cards`);
+    if (!published.some((card) => card.rarity === rarity)) throw new Error(`No published ${rarity} cards`);
   }
-  catalog = { mode: 'published', version: approved.version, weights, cards: published };
+  catalog = { mode: 'published', version: sourceCatalog.version, weights, cards: published };
 }
 
 await writeFile(destination, JSON.stringify(catalog));

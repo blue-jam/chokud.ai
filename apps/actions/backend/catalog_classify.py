@@ -13,6 +13,7 @@ import httpx
 from backend.catalog_generate import DEBUT
 from backend.catalog_source import prepare
 from backend.collector import load_env_file
+from backend.parallel import map_batches
 
 PROMPT_VERSION = "rarity-category-v2"
 SYSTEM_PROMPT = ("AtCoder問題の高橋くんの設定を4段階で分類してください。回答は normal, rare, sr, ssr の1語のみ。"
@@ -65,21 +66,26 @@ def classify_one(client: httpx.Client, url: str, model: str, source: dict, *, re
             "statement_sha256": source["statement_sha256"],
             "prompt_version": PROMPT_VERSION,
             "prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
-            "model_id": model, "reasoning_setting": reasoning or "model_default",
-            "review_status": "needs_review"}
+            "model_id": model, "reasoning_setting": reasoning or "model_default"}
 
 
-def run(sources: list[dict], output_dir: Path, *, url: str, model: str, token: str = "", limit: int = 0):
+def run(sources: list[dict], output_dir: Path, *, url: str, model: str, token: str = "",
+        limit: int = 0, workers: int = 4):
     output_dir.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {token}"} if token else {}
-    with httpx.Client(headers=headers, follow_redirects=False) as client:
-        for index, source in enumerate(sources[:limit] if limit else sources, 1):
-            path = output_dir / f"{source['task_id']}.json"
-            if path.exists():
-                previous = json.loads(path.read_text(encoding="utf-8"))
-                if (previous.get("statement_sha256"), previous.get("prompt_version"), previous.get("model_id")) == (source["statement_sha256"], PROMPT_VERSION, model):
-                    continue
-                raise ValueError(f"Existing classification has different inputs: {path}")
+    selected = sources[:limit] if limit else sources
+
+    def classify(source):
+        path = output_dir / f"{source['task_id']}.json"
+        if path.exists():
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            if (previous.get("statement_sha256"), previous.get("prompt_version"), previous.get("model_id")) == (source["statement_sha256"], PROMPT_VERSION, model):
+                if "review_status" in previous:
+                    del previous["review_status"]
+                    path.write_text(json.dumps(previous, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return None
+            raise ValueError(f"Existing classification has different inputs: {path}")
+        with httpx.Client(headers=headers, follow_redirects=False) as client:
             for attempt in range(3):
                 try:
                     category = classify_one(client, url, model, source)
@@ -88,8 +94,12 @@ def run(sources: list[dict], output_dir: Path, *, url: str, model: str, token: s
                     if attempt == 2:
                         raise
                     time.sleep(2 ** attempt)
-            path.write_text(json.dumps(category, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            print(f"[{index}/{len(sources)}] {source['task_id']}: {category['rarity']}", flush=True)
+        path.write_text(json.dumps(category, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return category["rarity"]
+
+    for index, (source, rarity) in enumerate(zip(selected, map_batches(selected, classify, workers=workers)), 1):
+        if rarity is not None:
+            print(f"[{index}/{len(selected)}] {source['task_id']}: {rarity}", flush=True)
 
 
 def main():

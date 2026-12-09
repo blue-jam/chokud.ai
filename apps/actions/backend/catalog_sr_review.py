@@ -71,8 +71,8 @@ def main():
                         raise
                     time.sleep(2 ** attempt)
             path.write_text(json.dumps({"task_id": task_id, "suggestion": result,
-                                        "statement_sha256": source["statement_sha256"], "model_id": args.model,
-                                        "review_status": "needs_review"}, ensure_ascii=False, indent=2) + "\n")
+                                        "statement_sha256": source["statement_sha256"], "model_id": args.model},
+                                       ensure_ascii=False, indent=2) + "\n")
             print(f"[{index}/{len(sources)}] {task_id}: {result}", flush=True)
 
 

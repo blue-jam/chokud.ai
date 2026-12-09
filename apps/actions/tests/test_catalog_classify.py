@@ -20,7 +20,7 @@ def test_native_classification_disables_thinking_and_preserves_debut():
         result = classify_one(client, "http://127.0.0.1:1234/v1", "model", source)
     assert result["suggested_rarity"] == "normal"
     assert result["rarity"] == "ssr"
-    assert result["review_status"] == "needs_review"
+    assert "review_status" not in result
 
 
 def test_rule_floor_catches_explicit_higher_rarity_evidence():
