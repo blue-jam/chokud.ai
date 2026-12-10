@@ -8,7 +8,7 @@ export function cardImageUrl(card) {
 }
 
 export function cardPageUrl(card) {
-  return `./takahashi-card.html?id=${encodeURIComponent(card.task_id)}`;
+  return `/pages/cards/${encodeURIComponent(card.task_id)}.html`;
 }
 
 export function CardImage({ card, loading = 'lazy' }) {

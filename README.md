@@ -20,7 +20,7 @@ npm run preview
 
 `dist/`に既存ページと`/pages/takahashi-actions.html`が出力されます。ローカルのAPIを使う場合は`VITE_API_URL=http://localhost:8000 npm run build`とします。
 
-ガチャは`/pages/takahashi-gacha.html`、行動検索とカード一覧は`/pages/takahashi-actions.html`、個別カードは`/pages/takahashi-card-<問題ID>.html`です。個別カードのHTMLはビルド時に生成され、Xへの共有用メタタグに画像・タイトル・説明を含めます。従来の`/pages/takahashi-card.html?id=<問題ID>`も表示できます。画像は`https://images.chokud.ai/card-images-webp-v2/<問題ID>.webp`から読み込みます。ログインや回数制限はなく、ブラウザで抽選します。948件の正式目録`apps/actions/data/gacha-catalog.json`をビルド時に検証し、ノーマル70%・レア22%・SR7%・SSR1%の確率で抽選します。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
+ガチャは`/pages/takahashi-gacha.html`、行動検索とカード一覧は`/pages/takahashi-actions.html`、個別カードは`/pages/cards/<問題ID>.html`です。個別カードのHTMLはビルド時に生成され、Xへの共有用メタタグに画像・タイトル・説明を含めます。ガチャと図鑑のページにも日本語の説明入りOGP画像を設定しています。従来の`/pages/takahashi-card.html?id=<問題ID>`も表示できます。画像は`https://images.chokud.ai/card-images-webp-v2/<問題ID>.webp`から読み込みます。ログインや回数制限はなく、ブラウザで抽選します。948件の正式目録`apps/actions/data/gacha-catalog.json`をビルド時に検証し、ノーマル70%・レア22%・SR7%・SSR1%の確率で抽選します。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
 
 Webのローカル開発では、`apps/site/`で次のコマンドを使います。APIの接続先を変えるときは開発サーバーを再起動してください。
 

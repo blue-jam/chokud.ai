@@ -6,7 +6,8 @@ import './gacha.css';
 function App() {
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState(false);
-  const id = new URLSearchParams(window.location.search).get('id');
+  const pageId = /^\/pages\/cards\/([A-Za-z0-9_-]+)\.html$/.exec(window.location.pathname);
+  const id = pageId ? pageId[1] : new URLSearchParams(window.location.search).get('id');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -26,12 +27,12 @@ function App() {
   const card = catalog?.cards.find((item) => item.task_id === id);
   return <main className="gacha-shell card-page">
     <header className="gacha-header">
-      <a className="brand" href="../index.html">chokud.ai</a>
-      <a href="./index.html">ページ一覧</a>
+      <a className="brand" href="/index.html">chokud.ai</a>
+      <a href="/pages/index.html">ページ一覧</a>
     </header>
     <nav className="card-page-nav" aria-label="カードページの移動">
-      <a href="./takahashi-actions.html">← 図鑑に戻る</a>
-      <a href="./takahashi-gacha.html">ガチャへいく →</a>
+      <a href="/pages/takahashi-actions.html">← 図鑑に戻る</a>
+      <a href="/pages/takahashi-gacha.html">ガチャへいく →</a>
     </nav>
     {!catalog && !error && <p role="status">カードを読み込み中…</p>}
     {error && <p role="alert">カードを読み込めませんでした。ページを再読み込みしてください。</p>}

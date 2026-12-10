@@ -12,7 +12,8 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
           const pathname = req.url?.split('?', 1)[0];
-          const indexPath = pathname === '/' ? '/index.html' : pathname === '/pages/' ? '/pages/index.html' : null;
+          const indexPath = pathname === '/' ? '/index.html' : pathname === '/pages/' ? '/pages/index.html'
+            : /^\/pages\/cards\/[A-Za-z0-9_-]+\.html$/.test(pathname) ? '/pages/takahashi-card.html' : null;
           if (indexPath) req.url = indexPath + req.url.slice(pathname.length);
           next();
         });
