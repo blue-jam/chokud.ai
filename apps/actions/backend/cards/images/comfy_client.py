@@ -11,6 +11,10 @@ class ComfyError(RuntimeError):
     pass
 
 
+class ComfyJobFailed(ComfyError):
+    """The saved job cannot produce a usable result."""
+
+
 class ComfyClient:
     def __init__(self, base_url: str, token: str = "", *, transport=None):
         parsed = urlsplit(base_url)
@@ -65,10 +69,18 @@ class ComfyClient:
             if entry is not None:
                 status = entry.get("status", {})
                 if status.get("status_str") == "error" or status.get("completed") is False:
-                    raise ComfyError(f"ComfyUI execution failed for {prompt_id}: {status}")
+                    raise ComfyJobFailed(f"ComfyUI execution failed for {prompt_id}: {status}")
                 return entry
             if time.monotonic() >= deadline:
-                raise ComfyError(f"Timed out waiting for ComfyUI prompt {prompt_id}")
+                queue = self._request("GET", "/queue").json()
+                jobs = queue.get("queue_running", []) + queue.get("queue_pending", [])
+                if any(job[1] == prompt_id for job in jobs):
+                    raise ComfyError(f"Timed out waiting for ComfyUI prompt {prompt_id}")
+                # A job can leave the queue after the first history request.
+                entry = self._request("GET", f"/history/{prompt_id}").json().get(prompt_id)
+                if entry is None or entry.get("status", {}).get("status_str") == "error":
+                    raise ComfyJobFailed(f"ComfyUI job is unavailable: {prompt_id}")
+                return entry
             time.sleep(min(interval, max(0, deadline - time.monotonic())))
 
     def download(self, image: dict) -> bytes:

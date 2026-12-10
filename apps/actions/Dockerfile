@@ -3,7 +3,8 @@ WORKDIR /app
 RUN python -m pip install --no-cache-dir uv==0.13.7
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
-COPY backend ./backend
-COPY data ./data
+COPY backend/__init__.py backend/catalog.py ./backend/
+COPY backend/api ./backend/api
+COPY data/actions.json ./data/actions.json
 ENV PATH="/app/.venv/bin:$PATH"
-CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "backend.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

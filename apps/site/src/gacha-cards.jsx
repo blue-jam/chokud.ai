@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 
 export const rarityNames = { normal: 'ノーマル', rare: 'レア', sr: 'SR', ssr: 'SSR' };
-export const imageBaseUrl = 'https://images.chokud.ai/card-images-webp-v2/';
-
-export function cardImageUrl(card) {
-  return `${imageBaseUrl}${encodeURIComponent(card.task_id)}.webp`;
-}
+export const API_URL = import.meta.env.DEV
+  ? window.location.origin
+  : (import.meta.env.VITE_API_URL || 'http://localhost:8000');
 
 export function cardPageUrl(card) {
-  return `/pages/cards/${encodeURIComponent(card.task_id)}.html`;
+  const id = encodeURIComponent(card.task_id);
+  return import.meta.env.DEV ? `/pages/takahashi-card.html?id=${id}` : `/pages/cards/${id}.html`;
 }
 
 export function CardImage({ card, loading = 'lazy' }) {
@@ -19,6 +18,6 @@ export function CardImage({ card, loading = 'lazy' }) {
       <span>高橋くんカード</span><strong>{card.title}</strong><small>画像を読み込めませんでした</small>
     </div>;
   }
-  return <img className="card-image" src={cardImageUrl(card)} alt={`${card.description}のカード画像`}
+  return <img className="card-image" src={card.image_url} alt={`${card.short_summary}のカード画像`}
     loading={loading} decoding="async" onError={() => setFailed(true)} />;
 }

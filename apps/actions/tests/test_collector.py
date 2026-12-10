@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from backend import collector
-from backend.collector import archive_contests, statement, summarize, task_links
+from backend.cards import collector
+from backend.cards.collector import archive_contests, statement, summarize, task_links
 
 REAL_LOAD_MODELS = collector.load_models
 REAL_UNLOAD_MODELS = collector.unload_models

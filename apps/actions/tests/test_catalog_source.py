@@ -1,7 +1,8 @@
 import hashlib
 import json
 
-from backend.catalog_source import full_statement, prepare
+from backend.cards.catalog_source import full_statement, prepare
+from backend.catalog import DATA, read_catalog
 
 
 def test_full_statement_includes_input_constraints_and_examples():
@@ -41,27 +42,19 @@ def test_prepare_uses_url_hash_cache_without_network(tmp_path):
     assert result[0]["short_summary"] == "short"
 
 
-def test_legacy_arc014_card_is_in_both_published_sources():
-    from pathlib import Path
-
-    data = Path(__file__).resolve().parents[1] / "data"
-    actions = json.loads((data / "actions.json").read_text(encoding="utf-8"))
-    catalog = json.loads((data / "gacha-catalog.json").read_text(encoding="utf-8"))
+def test_legacy_arc014_card_keeps_original_summary_and_image():
+    actions = read_catalog(DATA.read_bytes())
     action = next(row for row in actions if row["task_id"] == "arc014_2")
-    card = next(row for row in catalog["cards"] if row["task_id"] == "arc014_2")
     assert action["contest_date"] == "2013-06-16"
-    assert card["source_url"] == action["url"]
-    assert card["description"] == action["short_summary"]
+    assert action["short_summary"]
+    assert action["image_url"].endswith("/card-images-webp-v2/arc014_2.webp")
 
 
 def test_debut_exceptions_follow_earliest_catalog_contests():
-    from pathlib import Path
     import re
-    from backend.catalog_constants import DEBUT
+    from backend.cards.rarity.catalog_constants import DEBUT
 
-    data = Path(__file__).resolve().parents[1] / "data"
-    actions = json.loads((data / "actions.json").read_text(encoding="utf-8"))
-    cards = json.loads((data / "gacha-catalog.json").read_text(encoding="utf-8"))["cards"]
+    actions = read_catalog(DATA.read_bytes())
     contest_id = lambda action: action["url"].split("/contests/", 1)[1].split("/", 1)[0]
     first_overall = contest_id(min(actions, key=lambda action: action["contest_date"]))
     expected = {action["task_id"] for action in actions if contest_id(action) == first_overall}
@@ -72,15 +65,15 @@ def test_debut_exceptions_follow_earliest_catalog_contests():
         expected.update(action["task_id"] for action in category_actions
                         if contest_id(action) == first_contest)
     assert set(DEBUT) == expected
-    flagged = {card["task_id"] for card in cards if card["debut_category"] is not None}
+    flagged = {card["task_id"] for card in actions if card["rarity_details"].get("debut_category") is not None}
     assert flagged == set(DEBUT)
-    assert all(card["rarity"] == "ssr" for card in cards if card["task_id"] in DEBUT)
-    assert {card["task_id"] for card in cards if card["debut_contest_id"] == "arc002"} == {
+    assert all(card["rarity"] == "ssr" for card in actions if card["task_id"] in DEBUT)
+    assert {card["task_id"] for card in actions if card["rarity_details"].get("debut_contest_id") == "arc002"} == {
         "arc002_1", "arc002_2", "arc002_3", "arc002_4"}
-    assert {card["task_id"] for card in cards if card["debut_contest_id"] == "abc002"} == {
+    assert {card["task_id"] for card in actions if card["rarity_details"].get("debut_contest_id") == "abc002"} == {
         "abc002_1", "abc002_2", "abc002_3", "abc002_4"}
-    for card in cards:
+    for card in actions:
         if card["task_id"] in {"codefestival_2015_qualB_b", "codefestival_2015_qualB_c",
                                "abc034_a", "abc034_c", "arc060_a", "arc060_c"}:
             assert card["rarity"] == "normal"
-            assert card["debut_category"] is None
+            assert card["rarity_details"].get("debut_category") is None

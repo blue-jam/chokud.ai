@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/build-gacha-data.mjs && vite --host 127.0.0.1",
-    "dev:local": "node scripts/build-gacha-data.mjs && API_PROXY_TARGET=http://127.0.0.1:8000 vite --host 127.0.0.1",
-    "dev:server": "node scripts/build-gacha-data.mjs && API_PROXY_TARGET=https://actions-api.chokud.ai vite --host 127.0.0.1",
-    "build": "node scripts/build-gacha-data.mjs && vite build && node scripts/build-card-pages.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "dev:local": "API_PROXY_TARGET=http://127.0.0.1:8000 vite --host 127.0.0.1",
+    "dev:server": "API_PROXY_TARGET=https://actions-api.chokud.ai vite --host 127.0.0.1",
+    "build": "vite build && node scripts/build-card-pages.mjs",
     "test": "node --test src/*.test.js",
     "preview": "vite preview --host 127.0.0.1"
   },

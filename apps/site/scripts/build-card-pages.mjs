@@ -5,10 +5,9 @@ const site = resolve(import.meta.dirname, '..');
 const pages = resolve(site, 'dist/pages');
 const cardsDir = resolve(pages, 'cards');
 const template = await readFile(resolve(pages, 'takahashi-card.html'), 'utf8');
-const catalog = JSON.parse(await readFile(resolve(site, 'dist/assets/gacha-cards.json'), 'utf8'));
-if (catalog.mode !== 'published' || !Array.isArray(catalog.cards)) {
-  throw new Error('Invalid published card catalog');
-}
+const cards = JSON.parse(await readFile(resolve(site, '../actions/data/actions.json'), 'utf8'));
+if (!Array.isArray(cards) || cards.length === 0) throw new Error('Invalid card catalog');
+const taskIds = new Set();
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -23,12 +22,16 @@ if (!template.includes(titleTag) || !template.includes(descriptionTag)) {
 }
 
 await mkdir(cardsDir, { recursive: true });
-for (const card of catalog.cards) {
-  if (!/^[A-Za-z0-9_-]+$/.test(card.task_id)) throw new Error(`Invalid card ID: ${card.task_id}`);
+for (const card of cards) {
+  if (!/^[A-Za-z0-9_-]+$/.test(card.task_id) || taskIds.has(card.task_id)
+      || !card.short_summary?.trim() || !card.image_url?.startsWith('https://images.chokud.ai/')) {
+    throw new Error(`Invalid card: ${card.task_id}`);
+  }
+  taskIds.add(card.task_id);
   const pageUrl = `https://chokud.ai/pages/cards/${card.task_id}.html`;
-  const imageUrl = `https://images.chokud.ai/card-images-webp-v2/${card.task_id}.webp`;
+  const imageUrl = card.image_url;
   const title = `${card.title} | 高橋くんガチャ`;
-  const description = card.description;
+  const description = card.short_summary;
   const imageAlt = `${card.title}のカード画像`;
   const meta = [
     `<link rel="canonical" href="${escapeHtml(pageUrl)}" />`,
@@ -50,4 +53,4 @@ for (const card of catalog.cards) {
   await writeFile(resolve(cardsDir, `${card.task_id}.html`), html);
 }
 
-console.log(`Generated ${catalog.cards.length} shareable card pages`);
+console.log(`Generated ${cards.length} shareable card pages`);

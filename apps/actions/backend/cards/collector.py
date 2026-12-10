@@ -24,9 +24,9 @@ NAME = re.compile(
     r"(?<![A-Za-z])Takahashi(?![A-Za-z]))",
     re.IGNORECASE,
 )
-DATA = Path(__file__).resolve().parents[1] / "data" / "actions.json"
-CACHE = Path(__file__).resolve().parents[1] / ".cache" / "atcoder"
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+DATA = Path(__file__).resolve().parents[2] / ".cache" / "collector-summaries.json"
+CACHE = Path(__file__).resolve().parents[2] / ".cache" / "atcoder"
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 SUMMARY_PROMPT = (
     "AtCoderの問題文から、高橋くん（高橋君・高橋さん・Takahashi・低橋などの"
     "英語表記や名前をもじった表記を含む）について書かれた状況、状態、"
@@ -80,7 +80,7 @@ def load_env_file() -> dict[str, str]:
         key, value = key.strip(), value.strip()
         if key not in {"LM_STUDIO_URL", "LM_STUDIO_BEARER_TOKEN", "LM_STUDIO_MODEL",
                        "LM_STUDIO_PROMPT_MODEL_OVERRIDES",
-                       "LM_STUDIO_MATH_MODEL", "LM_STUDIO_VISION_MODEL",
+                       "LM_STUDIO_MATH_MODEL",
                        "COMFYUI_URL", "COMFYUI_MODEL", "COMFYUI_WORKFLOW",
                        "COMFYUI_POSITIVE_NODE", "COMFYUI_NEGATIVE_NODE",
                        "COMFYUI_SEED_NODE", "COMFYUI_OUTPUT_NODE",
@@ -137,6 +137,14 @@ def allowed_url(url: str) -> bool:
     return parsed.scheme == "https" and parsed.netloc == "atcoder.jp" and parsed.path.startswith("/contests/")
 
 
+def cache_file(url: str) -> Path:
+    return CACHE / f"{hashlib.sha256(url.encode()).hexdigest()}.html"
+
+
+class FetchExhausted(RuntimeError):
+    pass
+
+
 class Fetcher:
     def __init__(self, delay: float = 5.0):
         if delay < 5:
@@ -154,9 +162,9 @@ class Fetcher:
     def get(self, url: str, max_age_seconds: int | None = None) -> str:
         if not allowed_url(url) or not self.robots.can_fetch(USER_AGENT, url):
             raise ValueError(f"URL not allowed: {url}")
-        cache_file = CACHE / f"{hashlib.sha256(url.encode()).hexdigest()}.html"
-        if cache_file.exists() and (max_age_seconds is None or time.time() - cache_file.stat().st_mtime < max_age_seconds):
-            return cache_file.read_text(encoding="utf-8")
+        path = cache_file(url)
+        if path.exists() and (max_age_seconds is None or time.time() - path.stat().st_mtime < max_age_seconds):
+            return path.read_text(encoding="utf-8")
         for attempt in range(4):
             time.sleep(max(0, self.delay - (time.monotonic() - self.last_request)))
             self.last_request = time.monotonic()
@@ -170,9 +178,11 @@ class Fetcher:
                 time.sleep(min(int(wait), 120) if wait.isdigit() else 2 ** (attempt + 2))
                 continue
             response.raise_for_status()
-            cache_file.write_text(response.text, encoding="utf-8")
+            temporary = path.with_suffix(".html.tmp")
+            temporary.write_text(response.text, encoding="utf-8")
+            temporary.replace(path)
             return response.text
-        raise RuntimeError(f"AtCoder did not recover: {url}")
+        raise FetchExhausted(f"AtCoder did not recover: {url}")
 
 
 def archive_contests(html: str):
@@ -337,7 +347,8 @@ def summarize_with_retries(client: httpx.Client, base_url: str, model: str, body
 
 def run(start: date, end: date, lm_url: str, model: str, delay: float,
         max_pages: int | None, bearer_token: str | None = None,
-        math_model: str | None = None):
+        math_model: str | None = None, *, data_path: Path | None = None,
+        skip_ids: set[str] | None = None) -> int:
     if start > end:
         raise ValueError("start must be on or before end")
     if max_pages is not None and max_pages < 1:
@@ -355,8 +366,8 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
     loaded_model, loaded_math_model = load_models(lm_url, model, math_model)
     log("LM Studio のモデル読み込み完了")
     try:
-        _collect(start, end, lm_url, loaded_model, loaded_math_model, delay,
-                 max_pages, bearer_token, log)
+        return _collect(start, end, lm_url, loaded_model, loaded_math_model, delay,
+                        max_pages, bearer_token, log, data_path or DATA, skip_ids or set())
     finally:
         unload_models(lm_url, loaded_model, loaded_math_model)
         log("LM Studio のモデルをアンロードしました")
@@ -364,10 +375,11 @@ def run(start: date, end: date, lm_url: str, model: str, delay: float,
 
 def _collect(start: date, end: date, lm_url: str, loaded_model: str,
              loaded_math_model: str, delay: float, max_pages: int | None,
-             bearer_token: str | None, log) -> None:
+             bearer_token: str | None, log, data_path: Path, skip_ids: set[str]) -> int:
     fetcher = Fetcher(delay)
+    saved = json.loads(data_path.read_text(encoding="utf-8")) if data_path.exists() else []
     existing = {row["task_id"]: {key: value for key, value in row.items() if key != "model"}
-                for row in json.loads(DATA.read_text(encoding="utf-8"))}
+                for row in saved}
     seen = set()
     lm = httpx.Client(headers={"Authorization": f"Bearer {bearer_token}"} if bearer_token else None)
     selected = []
@@ -421,6 +433,10 @@ def _collect(start: date, end: date, lm_url: str, loaded_model: str,
                 continue
             if not summaries:
                 counts["no_context"] += 1
+                if task_id not in existing:
+                    existing[task_id] = {"task_id": task_id, "contest_date": starts.isoformat(),
+                                         "summary_prompt_sha256": SUMMARY_PROMPT_SHA256, "no_context": True}
+                    write_rows(data_path, existing.values())
                 report(f"{task_id}: 対象外", contest_number, len(selected), task_number, total_tasks)
                 continue
             was_existing = task_id in existing
@@ -432,8 +448,7 @@ def _collect(start: date, end: date, lm_url: str, loaded_model: str,
                                  "summarized_on": datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat(),
                                  "summary_prompt_sha256": SUMMARY_PROMPT_SHA256}
             counts["updated" if was_existing else "added"] += 1
-            DATA.write_text(json.dumps(sorted(existing.values(), key=lambda x: (x["contest_date"], x["task_id"])),
-                                       ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            write_rows(data_path, existing.values())
             report(f"{task_id}: {'更新' if was_existing else '追加'}", contest_number, len(selected), task_number, total_tasks, force=True)
 
     with ThreadPoolExecutor(max_workers=SUMMARY_CONCURRENCY) as executor:
@@ -450,15 +465,26 @@ def _collect(start: date, end: date, lm_url: str, loaded_model: str,
                 for task_number, (task_id, task_url) in enumerate(tasks, 1):
                     collect_finished()
                     counts["checked"] += 1
-                    if task_id in seen or (task_id in existing and
-                            existing[task_id].get("summary_prompt_sha256") == SUMMARY_PROMPT_SHA256 and
-                            existing[task_id].get("short_summary")):
+                    if task_id in skip_ids or task_id in seen:
                         counts["existing"] += 1
                         report(f"{task_id}: 登録済み・重複", contest_number, len(selected), task_number, len(tasks))
                         continue
                     seen.add(task_id)
+                    cached = existing.get(task_id)
+                    if (cached and cached.get("summary_prompt_sha256") == SUMMARY_PROMPT_SHA256
+                            and cache_file(task_url).exists()):
+                        counts["existing"] += 1
+                        report(f"{task_id}: 要約済み", contest_number, len(selected), task_number, len(tasks))
+                        continue
                     report(f"{task_id}: 本文取得中", contest_number, len(selected), task_number, len(tasks))
-                    title, body = statement(fetcher.get(task_url))
+                    try:
+                        title, body = statement(fetcher.get(task_url))
+                    except (httpx.HTTPError, FetchExhausted) as exc:
+                        counts["failed"] += 1
+                        failed_tasks.append((starts, task_id, "", task_url))
+                        report(f"{task_id}: 問題文の取得失敗 ({exc})",
+                               contest_number, len(selected), task_number, len(tasks), force=True)
+                        continue
                     if not body:
                         counts["no_statement"] += 1
                         report(f"{task_id}: 問題文なし", contest_number, len(selected), task_number, len(tasks))
@@ -484,6 +510,15 @@ def _collect(start: date, end: date, lm_url: str, loaded_model: str,
         log(f"失敗した問題 ({len(failed_tasks)} 件):")
         for starts, task_id, title, task_url in sorted(failed_tasks):
             log(f"  {starts.isoformat()} | {task_id} | {title} | {task_url}")
+    return counts["failed"]
+
+
+def write_rows(path: Path, rows) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ordered = sorted(rows, key=lambda row: (row["contest_date"], row["task_id"]))
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
 
 
 def main():

@@ -9,13 +9,13 @@ import time
 
 import httpx
 
-from backend.card_images import load_cards
-from backend.catalog_source import prepare
-from backend.collector import load_env_file
-from backend.parallel import map_batches
+from backend.cards.images.card_images import load_cards
+from backend.cards.catalog_source import prepare
+from backend.cards.collector import load_env_file
+from backend.cards.parallel import map_batches
 
 PROMPT_VERSION = "card-image-prompt-v4"
-STYLE_FILE = Path(__file__).resolve().parents[1] / "data" / "card-image-style.txt"
+STYLE_FILE = Path(__file__).resolve().parents[3] / "data" / "card-image-style.txt"
 QUALITY_TAGS = "masterpiece, high score, great score, absurdres, anime style"
 NEGATIVE_TAGS = ("lowres, bad anatomy, bad hands, text, error, missing finger, "
                  "extra digits, fewer digits, cropped, worst quality, low quality, "
@@ -143,11 +143,19 @@ def generate(sources: list[dict], output_dir: Path, *, url: str, model: str, sty
         failure_path.unlink(missing_ok=True)
         return True
 
+
+    def attempt(source):
+        try:
+            return draft(source)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, OSError) as exc:
+            print(f"{source['task_id']}: 画像プロンプトの生成に失敗 ({exc})", flush=True)
+            return "failed"
+
     failed = set()
-    for index, (source, created) in enumerate(zip(selected, map_batches(selected, draft, workers=workers)), 1):
+    for index, (source, created) in enumerate(zip(selected, map_batches(selected, attempt, workers=workers)), 1):
         if created == "failed":
             failed.add(source["task_id"])
-            print(f"[{index}/{len(selected)}] {source['task_id']}: failed (invalid JSON after 3 attempts)", flush=True)
+            print(f"[{index}/{len(selected)}] {source['task_id']}: 画像プロンプトの生成に失敗", flush=True)
         elif created:
             print(f"[{index}/{len(selected)}] {source['task_id']}: generated", flush=True)
     return failed

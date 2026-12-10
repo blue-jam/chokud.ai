@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-DECISIONS = Path(__file__).resolve().parents[1] / "data" / "rarity-review-decisions.json"
+DECISIONS = Path(__file__).resolve().parents[3] / "data" / "rarity-review-decisions.json"
 
 
 def load_decisions(sources: list[dict], path: Path = DECISIONS, *, allow_unknown: bool = False) -> dict[str, dict]:

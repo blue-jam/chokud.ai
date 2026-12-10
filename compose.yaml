@@ -2,12 +2,20 @@ name: chokud-actions
 
 services:
   api:
-    build: .
+    build: ./apps/actions
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=5).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
     environment:
       FRONTEND_ORIGIN: https://chokud.ai
       DATA_URL: https://raw.githubusercontent.com/blue-jam/chokud.ai/main/apps/actions/data/actions.json
       POLL_SECONDS: 300
+      HF_HOME: /state/huggingface
     volumes:
       - action-state:/state
     networks:

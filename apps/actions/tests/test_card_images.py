@@ -1,15 +1,20 @@
 import hashlib
+from io import BytesIO
 import json
 import sys
 
 import httpx
 import pytest
+from PIL import Image
 
-from backend import card_images, collector
-from backend.card_images import configured_workflow, generate, load_cards, load_workflow, seed_for
-from backend.comfy_client import ComfyClient, ComfyError
+from backend.cards import collector
+from backend.cards.images import card_images
+from backend.cards.images.card_images import configured_workflow, generate, load_cards, load_workflow, seed_for
+from backend.cards.images.comfy_client import ComfyClient, ComfyError
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"fake png for transport test"
+with BytesIO() as buffer:
+    Image.new("RGB", (2, 2)).save(buffer, format="PNG")
+    PNG = buffer.getvalue()
 CARDS = [{"task_id": "abc001_a", "prompt": "1boy, walking", "negative_prompt": "text, lowres"}]
 WORKFLOW = {"3": {"class_type": "KSampler", "inputs": {"seed": 0, "steps": 20}},
             "5": {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 512}},

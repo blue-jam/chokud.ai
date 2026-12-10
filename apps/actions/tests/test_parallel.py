@@ -2,7 +2,7 @@ from threading import Barrier, Lock
 
 import pytest
 
-from backend.parallel import map_batches
+from backend.cards.parallel import map_batches
 
 
 def test_four_model_requests_can_run_at_the_same_time():

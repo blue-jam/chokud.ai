@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { drawCard } from './gacha-random.js';
-import { CardImage, cardPageUrl, rarityNames } from './gacha-cards.jsx';
+import { API_URL, CardImage, cardPageUrl, rarityNames } from './gacha-cards.jsx';
 import './gacha.css';
 
 function shareUrl(card) {
@@ -21,13 +21,13 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/assets/gacha-cards.json', { signal: controller.signal })
+    fetch(new URL('/api/cards', API_URL), { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       })
       .then((data) => {
-        if (!Array.isArray(data.cards) || data.cards.length === 0 || data.mode !== 'published') throw new Error('Invalid catalog');
+        if (!Array.isArray(data.cards) || data.cards.length === 0 || !data.weights) throw new Error('Invalid catalog');
         setCatalog(data);
         setLoadState('ready');
       })
@@ -67,7 +67,7 @@ function App() {
         <CardImage card={drawn} loading="eager" />
         <p className="draw-contest">{drawn.contest}　{drawn.contest_date}</p>
         <h2>{drawn.title}</h2>
-        <p className="draw-summary">{drawn.description}</p>
+        <p className="draw-summary">{drawn.short_summary}</p>
         <div className="draw-actions">
           <a href={cardPageUrl(drawn)}>このカードを見る →</a>
           <a href={drawn.url} target="_blank" rel="noopener noreferrer">AtCoderで問題を見る ↗</a>
@@ -79,7 +79,7 @@ function App() {
         </div>
       </> : <p className="draw-placeholder">ボタンを押すとカードがここに表示されます。</p>}
     </section>
-    <p className="gacha-note">排出率: ノーマル 70%・レア 22%・SR 7%・SSR 1%。各レア度内は等確率です。</p>
+    {catalog && <p className="gacha-note">排出率: {Object.entries(catalog?.weights ?? {}).map(([rarity, weight]) => `${rarityNames[rarity]} ${weight / 100}%`).join('・')}。各レア度内は等確率です。</p>}
     <p className="gacha-note">内容は出典の問題文で確認してください。抽選履歴は保存しません。</p>
   </main>;
 }

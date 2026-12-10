@@ -5,16 +5,19 @@ Input JSON is an array of {task_id, prompt, negative_prompt} objects.
 
 import argparse
 import copy
+from io import BytesIO
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 
-from backend.comfy_client import ComfyClient, ComfyError
-from backend.collector import load_env_file
+from PIL import Image
 
-TASK_ID = re.compile(r"[A-Za-z0-9_\-]+\Z")
+from backend.cards.images.comfy_client import ComfyClient, ComfyJobFailed
+from backend.cards.collector import load_env_file
+from backend.catalog import TASK_ID
+
 SIZE = re.compile(r"[1-9][0-9]*x[1-9][0-9]*\Z")
 
 
@@ -123,8 +126,8 @@ def generate(cards: list[dict], client: ComfyClient, *, template: dict, version:
         seed = seed_for(version, task_id)
         prompt_sha = hashlib.sha256(card["prompt"].encode()).hexdigest()
         negative_prompt_sha = hashlib.sha256(card["negative_prompt"].encode()).hexdigest()
-        if destination.exists() and record_path.exists():
-            old = json.loads(record_path.read_text(encoding="utf-8"))
+        old = json.loads(record_path.read_text(encoding="utf-8")) if record_path.exists() else {}
+        if destination.exists() and old.get("status") != "pending":
             if ((old.get("settings_sha256"), old.get("prompt_sha256"),
                  old.get("negative_prompt_sha256"), old.get("seed"))
                     == (settings_sha, prompt_sha, negative_prompt_sha, seed)
@@ -135,10 +138,8 @@ def generate(cards: list[dict], client: ComfyClient, *, template: dict, version:
                 records.append(old)
                 continue
             raise ValueError(f"Existing output differs from current settings: {task_id}; use a new image version")
-        if destination.exists():
-            raise ValueError(f"Incomplete existing output: {task_id}; inspect it before retrying")
-        if record_path.exists():
-            pending = json.loads(record_path.read_text(encoding="utf-8"))
+        if old:
+            pending = old
             if (pending.get("status"), pending.get("settings_sha256"),
                     pending.get("prompt_sha256"), pending.get("negative_prompt_sha256"),
                     pending.get("seed")) != ("pending", settings_sha, prompt_sha,
@@ -154,14 +155,25 @@ def generate(cards: list[dict], client: ComfyClient, *, template: dict, version:
             pending = {"task_id": task_id, "status": "pending", "prompt_id": prompt_id,
                        "settings_sha256": settings_sha, "prompt_sha256": prompt_sha,
                        "negative_prompt_sha256": negative_prompt_sha, "seed": seed}
-            record_path.write_text(json.dumps(pending, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        history = client.result(prompt_id, timeout=timeout)
-        images = history.get("outputs", {}).get(output_node, {}).get("images", [])
-        if len(images) != 1:
-            raise ComfyError(f"Expected one image from output node {output_node}, got {len(images)}")
-        raw = client.download(images[0])
-        if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise ComfyError(f"Expected PNG output for {task_id}")
+            write_record(record_path, pending)
+        try:
+            history = client.result(prompt_id, timeout=timeout)
+            images = history.get("outputs", {}).get(output_node, {}).get("images", [])
+            if len(images) != 1:
+                raise ComfyJobFailed(f"Expected one image from output node {output_node}, got {len(images)}")
+            raw = client.download(images[0])
+            try:
+                with Image.open(BytesIO(raw)) as image:
+                    if image.format != "PNG":
+                        raise ValueError("Expected PNG output")
+                    image.verify()
+            except (OSError, ValueError, SyntaxError) as exc:
+                raise ComfyJobFailed(f"Invalid PNG output for {task_id}") from exc
+        except ComfyJobFailed:
+            if destination.exists():
+                destination.unlink()
+            record_path.unlink(missing_ok=True)
+            raise
         record = {"task_id": task_id, "image_version": version, **settings,
                   "seed": seed, "prompt_id": prompt_id, "settings_sha256": settings_sha,
                   "prompt_sha256": prompt_sha, "negative_prompt_sha256": negative_prompt_sha,
@@ -169,12 +181,16 @@ def generate(cards: list[dict], client: ComfyClient, *, template: dict, version:
         temp = destination.with_suffix(".png.tmp")
         temp.write_bytes(raw)
         temp.replace(destination)
-        record_temp = record_path.with_suffix(".json.tmp")
-        record_temp.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        record_temp.replace(record_path)
+        write_record(record_path, record)
         records.append(record)
         print(f"{task_id}: generated", flush=True)
     return records
+
+
+def write_record(path: Path, record: dict) -> None:
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
 
 
 def main():

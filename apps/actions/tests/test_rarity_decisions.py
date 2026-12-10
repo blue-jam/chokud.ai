@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from backend.rarity_decisions import apply_decision, load_decisions
+from backend.cards.rarity.rarity_decisions import apply_decision, load_decisions
 
 
 def test_decision_requires_quote_in_source_and_overrides_candidate(tmp_path):

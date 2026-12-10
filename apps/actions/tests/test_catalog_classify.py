@@ -2,7 +2,7 @@ import json
 
 import httpx
 
-from backend.catalog_classify import classify_one, rule_floor
+from backend.cards.rarity.catalog_classify import classify_one, rule_floor
 
 
 def test_native_classification_disables_thinking_and_preserves_debut():

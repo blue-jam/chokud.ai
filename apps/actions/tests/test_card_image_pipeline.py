@@ -1,4 +1,3 @@
-import hashlib
 import json
 import sys
 
@@ -6,12 +5,9 @@ import httpx
 import pytest
 from PIL import Image
 
-from backend.card_image_prompts import draft_one, export_drafts, generate, parse_model_overrides
-from backend.card_image_audit import audit, inspect_one
-from backend.card_image_review import review_plan
-from backend import gacha_production
+from backend.cards.images.card_image_prompts import draft_one, export_drafts, generate, parse_model_overrides
+from backend.cards import gacha_production
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"test image"
 SOURCE = {"task_id": "abc034_a", "title": "A - テスト", "url": "https://atcoder.jp/example",
           "statement": "高橋君が二回テストを受けた。", "statement_sha256": "statement-hash"}
 
@@ -36,7 +32,7 @@ def test_prompt_draft_resume_and_export(tmp_path):
         def __init__(self, **kwargs):
             super().__init__(transport=httpx.MockTransport(respond), **kwargs)
 
-    from backend import card_image_prompts
+    from backend.cards.images import card_image_prompts
     original = card_image_prompts.httpx.Client
     card_image_prompts.httpx.Client = Client
     try:
@@ -61,7 +57,7 @@ def test_prompt_draft_resume_and_export(tmp_path):
 
 
 def test_prompt_json_failure_is_recorded_and_other_tasks_continue(tmp_path, monkeypatch):
-    from backend import card_image_prompts
+    from backend.cards.images import card_image_prompts
 
     output = tmp_path / "prompts"
     failed_source = SOURCE
@@ -102,7 +98,7 @@ def test_prompt_json_failure_is_recorded_and_other_tasks_continue(tmp_path, monk
 
 
 def test_prompt_model_override_only_regenerates_selected_task(tmp_path, monkeypatch):
-    from backend import card_image_prompts
+    from backend.cards.images import card_image_prompts
 
     other = {**SOURCE, "task_id": "abc034_b"}
     used = []
@@ -132,43 +128,7 @@ def test_prompt_model_override_only_regenerates_selected_task(tmp_path, monkeypa
         parse_model_overrides('{"abc034_a":""}')
 
 
-def test_vision_audit_and_review_plan(tmp_path, monkeypatch):
-    image_dir, prompt_dir, output_dir = (tmp_path / name for name in ("images", "prompts", "audits"))
-    for directory in (image_dir, prompt_dir):
-        directory.mkdir()
-    (image_dir / "abc034_a.png").write_bytes(PNG)
-    prompt = "1boy, taking a test"
-    negative_prompt = "text, extra people"
-    (image_dir / "abc034_a.json").write_text(json.dumps({
-        "task_id": "abc034_a", "sha256": hashlib.sha256(PNG).hexdigest(),
-        "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
-        "negative_prompt_sha256": hashlib.sha256(negative_prompt.encode()).hexdigest()}))
-    (prompt_dir / "abc034_a.json").write_text(json.dumps({
-        "task_id": "abc034_a", "statement_sha256": SOURCE["statement_sha256"],
-        "prompt": prompt, "negative_prompt": negative_prompt}))
-
-    def respond(request):
-        body = json.loads(request.content)
-        assert request.url.path == "/api/v1/chat"
-        assert body["input"][1]["data_url"].startswith("data:image/png;base64,")
-        assert body["reasoning"] == "off"
-        return httpx.Response(200, json={"output": [{"type": "message", "content": "```json\n" + json.dumps({
-            "matches_statement": True, "has_text_or_logo": False,
-            "visual_defects": False, "uncertain": False, "reason": "一致"}) + "\n```"}]})
-
-    from backend import card_image_audit
-    real_client = httpx.Client
-    monkeypatch.setattr(card_image_audit.httpx, "Client", lambda **kwargs: real_client(
-        transport=httpx.MockTransport(respond), **kwargs))
-    audit([SOURCE], image_dir, prompt_dir, output_dir, url="http://localhost:1234/v1", model="vision")
-    assert review_plan(image_dir, output_dir, sample_size=20)["sampled_task_ids"] == ["abc034_a"]
-    result = json.loads((output_dir / "abc034_a.json").read_text())
-    result["status"] = "flagged"
-    (output_dir / "abc034_a.json").write_text(json.dumps(result))
-    assert review_plan(image_dir, output_dir)["flagged_task_ids"] == ["abc034_a"]
-
-
-def test_single_command_runs_all_stages_and_writes_review_plan(tmp_path, monkeypatch):
+def test_production_generates_png_and_webp(tmp_path, monkeypatch):
     calls = []
 
     def classify(sources, output, **kwargs):
@@ -176,6 +136,7 @@ def test_single_command_runs_all_stages_and_writes_review_plan(tmp_path, monkeyp
         output.mkdir()
         (output / "abc034_a.json").write_text(json.dumps({"task_id": "abc034_a",
             "rarity": "ssr"}))
+        return set()
 
     def prompts(sources, output, **kwargs):
         calls.append("prompts")
@@ -217,8 +178,8 @@ def test_single_command_runs_all_stages_and_writes_review_plan(tmp_path, monkeyp
         output_node="9", size_node="5", step_node="3",
         style="style", image_version="v1", size="512x512",
         step=30, work_dir=tmp_path)
-    assert calls == ["check", "classify", "prompts", "export", "images"]
-    assert result == {"image_count": 1, "failed_prompt_task_ids": []}
+    assert calls == ["classify", "prompts", "export", "images"]
+    assert result == ({"abc034_a"}, set())
     png = tmp_path / "card-images-comfyui-v1" / "abc034_a.png"
     webp_dir = tmp_path / "card-images-webp-v1"
     assert png.is_file()
@@ -244,7 +205,7 @@ def test_single_command_records_all_failed_prompts_without_running_image_stages(
             pass
 
     monkeypatch.setattr(gacha_production, "ComfyClient", FakeComfyUI)
-    monkeypatch.setattr(gacha_production.catalog_classify, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(gacha_production.catalog_classify, "run", lambda *args, **kwargs: set())
     monkeypatch.setattr(gacha_production.card_image_prompts, "generate",
                         lambda *args, **kwargs: {SOURCE["task_id"]})
     monkeypatch.setattr(gacha_production.card_image_prompts, "export_drafts",
@@ -255,32 +216,11 @@ def test_single_command_records_all_failed_prompts_without_running_image_stages(
         output_node="9", size_node="5", step_node="3",
         style="style", image_version="v1", size="512x512",
         step=30, work_dir=tmp_path)
-    assert result["failed_prompt_task_ids"] == [SOURCE["task_id"]]
-    assert result["image_count"] == 0
+    assert result == (set(), {SOURCE["task_id"]})
     assert not (tmp_path / "check-plan.json").exists()
 
 
-def test_review_sample_spreads_across_rarity_and_contest(tmp_path):
-    image_dir = tmp_path / "images"
-    audit_dir = tmp_path / "audits"
-    image_dir.mkdir()
-    audit_dir.mkdir()
-    rarities = {"abc001_a": "normal", "abc002_a": "normal",
-                "agc001_a": "ssr", "agc002_a": "ssr"}
-    for task_id in rarities:
-        (image_dir / f"{task_id}.png").write_bytes(PNG)
-        (audit_dir / f"{task_id}.json").write_text(json.dumps({
-            "task_id": task_id, "status": "pass"}))
-    plan = review_plan(image_dir, audit_dir, sample_size=2, seed=1, rarities=rarities)
-    assert len(plan["sampled_task_ids"]) == 2
-    assert {task_id[:3] for task_id in plan["sampled_task_ids"]} == {"abc", "agc"}
-    limited = review_plan(image_dir, audit_dir, sample_size=20, seed=1,
-                          rarities=rarities, task_ids={"abc001_a", "agc001_a"})
-    assert limited["image_count"] == 2
-    assert limited["sampled_task_ids"] == ["abc001_a", "agc001_a"]
-
-
-def test_limit_option_selects_only_requested_cards_for_all_stages(tmp_path, monkeypatch):
+def test_period_and_model_override_reach_production(tmp_path, monkeypatch):
     style = tmp_path / "style.txt"
     style.write_text("common style")
     settings = {"LM_STUDIO_MODEL": "text",
@@ -297,19 +237,70 @@ def test_limit_option_selects_only_requested_cards_for_all_stages(tmp_path, monk
         "7": {"class_type": "CLIPTextEncode", "inputs": {"text": ""}},
         "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "card"}},
     }))
-    monkeypatch.setattr(gacha_production, "load_env_file", lambda: settings)
+    monkeypatch.setattr(gacha_production.collector, "load_env_file", lambda: settings)
+    monkeypatch.setattr(gacha_production.collector, "CACHE", tmp_path / "atcoder")
     for key in settings:
         monkeypatch.delenv(key, raising=False)
-    sources = [{"task_id": f"abc{i:03d}_a"} for i in range(1, 6)]
-    monkeypatch.setattr(gacha_production, "prepare", lambda: sources)
-    selected = []
     passed = {}
-    def capture(rows, **kwargs):
-        selected.extend(rows)
+    def capture(args, **kwargs):
         passed.update(kwargs)
-    monkeypatch.setattr(gacha_production, "run", capture)
-    monkeypatch.setattr(sys, "argv", ["gacha_production", "--limit", "2",
-                                       "--style-file", str(style)])
-    gacha_production.main()
-    assert selected == sources[:2]
-    assert passed["prompt_model_overrides"] == {"abc001_a": "alternate"}
+        assert args.start.isoformat() == "2025-04-01"
+        assert args.end.isoformat() == "2025-04-30"
+        return 0
+
+    monkeypatch.setattr(gacha_production, "produce", capture)
+    monkeypatch.setattr(sys, "argv", ["gacha_production", "--start", "2025-04-01",
+                                       "--end", "2025-04-30", "--style-file", str(style)])
+    assert gacha_production.main() == 0
+    assert passed["image_settings"]["prompt_model_overrides"] == {"abc001_a": "alternate"}
+
+
+def test_period_retry_publishes_only_completed_cards(tmp_path, monkeypatch):
+    from datetime import date
+    from types import SimpleNamespace
+
+    from backend.catalog import DATA, read_catalog
+
+    task_ids = ("test_first", "test_retry")
+    catalog = tmp_path / "actions.json"
+    catalog.write_bytes(DATA.read_bytes())
+    monkeypatch.setattr(gacha_production, "DATA", catalog)
+    collected = []
+
+    def collect(*args, data_path, skip_ids):
+        collected.append(skip_ids.intersection(task_ids))
+        original = read_catalog(DATA.read_bytes())[0]
+        rows = [dict(original, task_id=task_id, contest_date="2025-04-01",
+                     summary_prompt_sha256=gacha_production.collector.SUMMARY_PROMPT_SHA256)
+                for task_id in task_ids]
+        gacha_production.collector.write_rows(data_path, rows)
+        return 0
+
+    generated = []
+
+    def generate_cards(sources, *, work_dir, **kwargs):
+        pending = {source["task_id"] for source in sources}
+        generated.append(pending)
+        failures = {"test_retry"} if len(generated) == 1 else set()
+        directory = work_dir / "catalog-classifications"
+        directory.mkdir(exist_ok=True)
+        for task_id in pending - failures:
+            (directory / f"{task_id}.json").write_text(json.dumps({"task_id": task_id, "rarity": "rare"}))
+        return pending - failures, failures
+
+    monkeypatch.setattr(gacha_production.collector, "run", collect)
+    monkeypatch.setattr(gacha_production, "prepare_one", lambda row: row)
+    monkeypatch.setattr(gacha_production, "run", generate_cards)
+
+    args = SimpleNamespace(start=date(2025, 4, 1), end=date(2025, 4, 30), max_pages=None)
+    options = dict(work_dir=tmp_path / "cache", lm_url="test", lm_model="test", lm_token="",
+                   math_model=None, image_settings={"image_version": "v2"})
+    assert gacha_production.produce(args, **options) == 1
+    assert {row["task_id"] for row in read_catalog(catalog.read_bytes())}.intersection(task_ids) == {"test_first"}
+    assert gacha_production.produce(args, **options) == 0
+    assert {row["task_id"] for row in read_catalog(catalog.read_bytes())}.intersection(task_ids) == set(task_ids)
+    after_success = catalog.read_bytes()
+    assert gacha_production.produce(args, **options) == 0
+    assert catalog.read_bytes() == after_success
+    assert collected == [set(), {"test_first"}, set(task_ids)]
+    assert generated == [set(task_ids), {"test_retry"}]

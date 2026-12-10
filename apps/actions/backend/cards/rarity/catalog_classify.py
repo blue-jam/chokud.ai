@@ -10,10 +10,10 @@ import time
 
 import httpx
 
-from backend.catalog_constants import DEBUT
-from backend.catalog_source import prepare
-from backend.collector import load_env_file
-from backend.parallel import map_batches
+from backend.cards.rarity.catalog_constants import DEBUT
+from backend.cards.catalog_source import prepare
+from backend.cards.collector import load_env_file
+from backend.cards.parallel import map_batches
 
 PROMPT_VERSION = "rarity-category-v2"
 SYSTEM_PROMPT = ("AtCoder問題の高橋くんの設定を4段階で分類してください。回答は normal, rare, sr, ssr の1語のみ。"
@@ -70,21 +70,19 @@ def classify_one(client: httpx.Client, url: str, model: str, source: dict, *, re
 
 
 def run(sources: list[dict], output_dir: Path, *, url: str, model: str, token: str = "",
-        limit: int = 0, workers: int = 4):
+        limit: int = 0, workers: int = 4) -> set[str]:
     output_dir.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     selected = sources[:limit] if limit else sources
 
     def classify(source):
         path = output_dir / f"{source['task_id']}.json"
+        prompt_sha = hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()
         if path.exists():
             previous = json.loads(path.read_text(encoding="utf-8"))
-            if (previous.get("statement_sha256"), previous.get("prompt_version"), previous.get("model_id")) == (source["statement_sha256"], PROMPT_VERSION, model):
-                if "review_status" in previous:
-                    del previous["review_status"]
-                    path.write_text(json.dumps(previous, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            if (previous.get("statement_sha256"), previous.get("prompt_sha256"), previous.get("model_id")) == (
+                    source["statement_sha256"], prompt_sha, model):
                 return None
-            raise ValueError(f"Existing classification has different inputs: {path}")
         with httpx.Client(headers=headers, follow_redirects=False) as client:
             for attempt in range(3):
                 try:
@@ -94,12 +92,25 @@ def run(sources: list[dict], output_dir: Path, *, url: str, model: str, token: s
                     if attempt == 2:
                         raise
                     time.sleep(2 ** attempt)
-        path.write_text(json.dumps(category, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(category, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(path)
         return category["rarity"]
 
-    for index, (source, rarity) in enumerate(zip(selected, map_batches(selected, classify, workers=workers)), 1):
-        if rarity is not None:
+    def attempt(source):
+        try:
+            return classify(source)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, OSError) as exc:
+            print(f"{source['task_id']}: レア度分類に失敗 ({exc})", flush=True)
+            return "failed"
+
+    failed = set()
+    for index, (source, rarity) in enumerate(zip(selected, map_batches(selected, attempt, workers=workers)), 1):
+        if rarity == "failed":
+            failed.add(source["task_id"])
+        elif rarity is not None:
             print(f"[{index}/{len(selected)}] {source['task_id']}: {rarity}", flush=True)
+    return failed
 
 
 def main():
@@ -120,8 +131,10 @@ def main():
         sources = [source for source in sources if source["task_id"] == args.task_id]
         if not sources:
             parser.error("Unknown --task-id")
-    run(sources, args.output_dir, url=args.lm_url, model=args.model,
+    failed = run(sources, args.output_dir, url=args.lm_url, model=args.model,
         token=os.environ.get("LM_STUDIO_BEARER_TOKEN", env.get("LM_STUDIO_BEARER_TOKEN", "")), limit=args.limit)
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
