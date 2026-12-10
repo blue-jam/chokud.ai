@@ -5,7 +5,7 @@ import { CardImage, cardPageUrl, rarityNames } from './gacha-cards.jsx';
 import './gacha.css';
 
 function shareUrl(card) {
-  const text = `高橋くんガチャで【${rarityNames[card.rarity]}】${card.title} を引きました！`;
+  const text = `高橋くんガチャで【${rarityNames[card.rarity]}】${card.title} を引きました！ #高橋くんガチャ`;
   const url = new URL('https://twitter.com/intent/tweet');
   url.searchParams.set('text', text);
   url.searchParams.set('url', new URL(cardPageUrl(card), window.location.href).href);
