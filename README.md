@@ -20,7 +20,7 @@ npm run preview
 
 `dist/`に既存ページと`/pages/takahashi-actions.html`が出力されます。ローカルのAPIを使う場合は`VITE_API_URL=http://localhost:8000 npm run build`とします。
 
-ガチャは`/pages/takahashi-gacha.html`、行動検索とカード一覧は`/pages/takahashi-actions.html`、個別カードは`/pages/cards/<問題ID>.html`です。個別カードのHTMLはビルド時に生成され、Xへの共有用メタタグに画像・タイトル・説明を含めます。ガチャと図鑑のページにも日本語の説明入りOGP画像を設定しています。従来の`/pages/takahashi-card.html?id=<問題ID>`も表示できます。画像は`https://images.chokud.ai/card-images-webp-v2/<問題ID>.webp`から読み込みます。ログインや回数制限はなく、ブラウザで抽選します。948件の正式目録`apps/actions/data/gacha-catalog.json`をビルド時に検証し、ノーマル70%・レア22%・SR7%・SSR1%の確率で抽選します。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
+ガチャは`/pages/takahashi-gacha.html`、行動検索とカード一覧は`/pages/takahashi-actions.html`、個別カードは`/pages/cards/<問題ID>.html`です。個別カードのHTMLはビルド時に生成され、Xへの共有用メタタグに画像・タイトル・説明を含めます。ガチャと図鑑のページにも日本語の説明入りOGP画像を設定しています。従来の`/pages/takahashi-card.html?id=<問題ID>`も表示できます。画像は Cloudflare R2 の`chokudai`バケットから`https://images.chokud.ai/card-images-webp-v2/<問題ID>.webp`で読み込みます。ログインや回数制限はなく、ブラウザで抽選します。1021件の正式目録`apps/actions/data/gacha-catalog.json`をビルド時に検証し、ノーマル70%・レア22%・SR7%・SSR1%の確率で抽選します。各レア度内は等確率です。抽選履歴は保存しません。`npm test`で抽選境界を確認できます。
 
 Webのローカル開発では、`apps/site/`で次のコマンドを使います。APIの接続先を変えるときは開発サーバーを再起動してください。
 
@@ -39,7 +39,7 @@ GitHub Pagesの公開元を **GitHub Actions** に変更し、リポジトリ変
 
 ### ガチャ目録と画像の準備
 
-12Bモデルのレア度分類から本番用目録を生成し、説明文には`actions.json`の`short_summary`を使います。31Bモデルによるレア度の再検証は行いません。画像用プロンプトと ComfyUI での画像生成は [ガチャ制作手順](docs/gacha-production.md) を参照してください。初登場特例の11件は SSR に固定します。
+12Bモデルのレア度分類から本番用目録を生成し、説明文には`actions.json`の`short_summary`を使います。31Bモデルによるレア度の再検証は行いません。2012〜2014年の追加73件はキャッシュ済みの問題文を確認し、短い説明文とレア度を手動で付けました。画像用プロンプトと ComfyUI での画像生成は [ガチャ制作手順](docs/gacha-production.md) を参照してください。全体・ABC・ARC・AGC・AHC の初登場コンテストに含まれる13件を SSR に固定しています。
 
 Python依存関係には`uv`を使います。LM Studioのローカルサーバーを起動してから実行します。collectorは開始時に要約用と数式整形用のモデルを`takahashi-`で始まる専用インスタンスとして読み込み、TTLを設定せず、処理の終了時にアンロードします。数式整形ではthinkingをオフにします。
 `apps/actions/.env.example`を`apps/actions/.env`にコピーし、`LM_STUDIO_MODEL`に要約用モデルのIDを設定します。数式整形に別のモデルを使う場合は`LM_STUDIO_MATH_MODEL`にそのIDを設定します。空欄なら要約用モデルを使います。接続先は`LM_STUDIO_URL`、Bearerトークンは`LM_STUDIO_BEARER_TOKEN`で設定できます。トークンが不要なら空欄にしてください。環境変数は`.env`より優先され、`--lm-url`と`--model`は各設定より優先されます。

@@ -9,8 +9,9 @@ const actions = JSON.parse(await readFile(source, 'utf8'));
 if (!Array.isArray(actions)) throw new Error('actions.json must be an array');
 
 const seen = new Set();
-const debutTasks = new Set(['codefestival_2015_qualB_b', 'codefestival_2015_qualB_c',
-  'abc034_a', 'abc034_c', 'arc060_a', 'arc060_c', 'agc001_a', 'agc001_b', 'agc001_d', 'agc001_e', 'ahc001_a']);
+const debutTasks = new Set(['arc002_1', 'arc002_2', 'arc002_3', 'arc002_4',
+  'abc002_1', 'abc002_2', 'abc002_3', 'abc002_4',
+  'agc001_a', 'agc001_b', 'agc001_d', 'agc001_e', 'ahc001_a']);
 const cards = actions.map((action) => {
   const { task_id, title, url, contest, contest_date } = action;
   const description = action.short_summary || action.summary;
@@ -37,7 +38,8 @@ for (const card of sourceCatalog.cards) {
   if (!['normal', 'rare', 'sr', 'ssr'].includes(card.rarity)
       || typeof card.description !== 'string' || !card.description.trim()
       || (debutTasks.has(card.task_id) && card.rarity !== 'ssr')
-      || card.source_url !== sourceById.get(card.task_id).url) {
+      || card.source_url !== sourceById.get(card.task_id).url
+      || card.description !== sourceById.get(card.task_id).description) {
     throw new Error(`Invalid catalog card: ${card.task_id}`);
   }
   catalogById.set(card.task_id, card);

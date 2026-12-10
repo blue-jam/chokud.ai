@@ -11,17 +11,36 @@ from backend.rarity_decisions import DECISIONS, load_decisions
 
 
 def publish_classifications(sources: list[dict], classifications_dir: Path,
-                            version: str, decisions_path: Path = DECISIONS) -> dict:
+                            version: str, decisions_path: Path = DECISIONS,
+                            manual_cards: dict[str, dict] | None = None) -> dict:
     """Build the production catalog directly from first-pass classifications."""
     if not version or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in version):
         raise ValueError("Invalid catalog version")
     expected = {source["task_id"]: source for source in sources}
+    manual_cards = manual_cards or {}
+    if not set(manual_cards) <= set(expected):
+        raise ValueError("Manual catalog contains unknown tasks")
     paths = list(classifications_dir.glob("*.json"))
-    if len(paths) != len(expected) or {path.stem for path in paths} != set(expected):
+    classified = set(expected) - set(manual_cards)
+    if len(paths) != len(classified) or {path.stem for path in paths} != classified:
         raise ValueError("Classification does not cover every source task exactly once")
     decisions = load_decisions(sources, decisions_path)
     cards = []
     for task_id, source in expected.items():
+        if task_id in manual_cards:
+            card = manual_cards[task_id]
+            debut = DEBUT.get(task_id)
+            if (card.get("model_id") != "manual-review"
+                    or card.get("source_url") != source["url"]
+                    or card.get("statement_sha256") != source["statement_sha256"]
+                    or card.get("description") != source["short_summary"]
+                    or card.get("rarity") not in {"normal", "rare", "sr", "ssr"}
+                    or (task_id in DEBUT and card.get("rarity") != "ssr")
+                    or card.get("debut_category") != (debut[0] if debut else None)
+                    or card.get("debut_contest_id") != (debut[1] if debut else None)):
+                raise ValueError(f"Invalid manual catalog card: {task_id}")
+            cards.append(card)
+            continue
         row = json.loads((classifications_dir / f"{task_id}.json").read_text(encoding="utf-8"))
         if (row.get("task_id") != task_id or row.get("statement_sha256") != source["statement_sha256"]
                 or row.get("suggested_rarity") not in {"normal", "rare", "sr", "ssr"}
@@ -119,7 +138,13 @@ def main():
     parser.add_argument("--version", required=True)
     parser.add_argument("--output", type=Path, default=Path("data/gacha-catalog.json"))
     args = parser.parse_args()
-    catalog = publish_classifications(prepare(), args.classifications_dir, args.version)
+    manual_cards = {}
+    if args.output.exists():
+        previous = json.loads(args.output.read_text(encoding="utf-8"))
+        manual_cards = {card["task_id"]: card for card in previous["cards"]
+                        if card.get("model_id") == "manual-review"}
+    catalog = publish_classifications(prepare(), args.classifications_dir, args.version,
+                                      manual_cards=manual_cards)
     args.output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Published {len(catalog['cards'])} cards: {catalog['counts']}")
 

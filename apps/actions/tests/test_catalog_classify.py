@@ -6,7 +6,7 @@ from backend.catalog_classify import classify_one, rule_floor
 
 
 def test_native_classification_disables_thinking_and_preserves_debut():
-    source = {"task_id": "abc034_a", "title": "A", "statement": "## 問題文\n本文",
+    source = {"task_id": "arc002_1", "title": "A", "statement": "## 問題文\n本文",
               "statement_sha256": "abc"}
 
     def respond(request):

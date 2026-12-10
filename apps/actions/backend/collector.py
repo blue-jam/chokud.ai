@@ -207,18 +207,44 @@ def statement(html: str):
     title_node = soup.select_one("span.h2") or soup.select_one("h2")
     title = title_node.get_text(" ", strip=True) if title_node else ""
     title = re.sub(r"\s+(解説|Editorial)$", "", title)
-    for language, heading_text in (("ja", "問題文"), ("en", "Problem Statement")):
-        root = soup.select_one(f"#task-statement .lang-{language}")
-        if not root:
-            continue
-        for section in root.select("section"):
-            heading = section.find("h3")
-            if heading and heading.get_text(strip=True) == heading_text:
-                heading.decompose()
-                body = " ".join(section.stripped_strings)
-                if body:
-                    return title, body
+    for _, heading, body in statement_sections(soup):
+        if heading in ("問題文", "Problem Statement"):
+            return title, body
     return title, ""
+
+
+def statement_sections(soup: BeautifulSoup) -> list[tuple[str, str, str]]:
+    """Read both current language tabs and legacy .part/section siblings."""
+    root = soup.select_one("#task-statement")
+    if root is None:
+        return []
+    for language in ("ja", "en"):
+        language_root = root.select_one(f".lang-{language}")
+        if language_root is None:
+            continue
+        sections = []
+        for section in language_root.select("section"):
+            heading = section.find(["h3", "h4"])
+            label = heading.get_text(" ", strip=True) if heading else ""
+            if heading:
+                heading.decompose()
+            body = section.get_text(" ", strip=True)
+            if body:
+                sections.append((language, label, body))
+        if sections:
+            return sections
+    sections = []
+    for part in root.select(".part"):
+        heading = part.find(["h3", "h4"], recursive=False)
+        section = part.find("section", recursive=False)
+        if heading is None or section is None:
+            continue
+        label = heading.get_text(" ", strip=True)
+        body = section.get_text(" ", strip=True)
+        if body:
+            language = "en" if label == "Problem Statement" else "ja"
+            sections.append((language, label, body))
+    return sections
 
 
 def summarize(client: httpx.Client, base_url: str, model: str, body: str,

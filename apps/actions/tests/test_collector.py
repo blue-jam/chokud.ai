@@ -137,6 +137,13 @@ def test_english_statement_is_used_when_japanese_is_missing():
     assert statement(html) == ("A - Walk", "Takahashi walks home.")
 
 
+def test_legacy_statement_has_heading_outside_section():
+    html = '''<span class="h2">B - しりとり</span><div id="task-statement">
+    <div class="part"><h3>問題文</h3><section>高橋君は分身できる。<br>分身としりとりをする。</section></div>
+    <div class="part"><h3>入力</h3><section>単語を入力する。</section></div></div>'''
+    assert statement(html) == ("B - しりとり", "高橋君は分身できる。 分身としりとりをする。")
+
+
 @pytest.mark.parametrize("body", [
     "高橋くんは歩く。", "高橋君は歩く。", "高橋さんは歩く。",
     "Takahashi walks.", "takahashi walks.", "低橋は歩く。",

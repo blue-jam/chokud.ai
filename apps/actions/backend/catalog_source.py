@@ -7,26 +7,16 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from backend.collector import CACHE, DATA, allowed_url
+from backend.collector import CACHE, DATA, allowed_url, statement_sections
 
 
 def full_statement(html: str) -> tuple[str, str]:
     soup = BeautifulSoup(html, "html.parser")
-    for language in ("ja", "en"):
-        root = soup.select_one(f"#task-statement .lang-{language}")
-        if root is None:
-            continue
-        sections = []
-        for section in root.select("section"):
-            heading = section.find(["h3", "h4"])
-            title = heading.get_text(" ", strip=True) if heading else ""
-            content = section.get_text(" ", strip=True)
-            if title and content.startswith(title):
-                content = content[len(title):].strip()
-            if content:
-                sections.append(f"## {title}\n{content}" if title else content)
-        if sections:
-            return language, "\n\n".join(sections)
+    sections = statement_sections(soup)
+    if sections:
+        language = sections[0][0]
+        return language, "\n\n".join(f"## {title}\n{content}" if title else content
+                                      for _, title, content in sections)
     raise ValueError("No complete task statement found")
 
 
