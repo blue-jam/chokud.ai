@@ -75,13 +75,4 @@ sudo docker compose up -d --build --wait
 curl --fail https://actions-api.chokud.ai/health
 ```
 
-プロジェクト名は `chokud-actions`、永続ボリュームは `chokud-actions_action-state` です。API ポートは共通 Docker ネットワークでのみ公開します。旧配置からの移行でも既存の索引とボリュームをそのまま引き継ぎます。
-
-API コンテナは UID/GID 10001 で実行します。root で作られた既存の永続ボリュームを移行するときは、API を停止した状態で一度だけ所有者を変更します。
-
-```sh
-cd /var/chokud.ai
-sudo docker compose stop api
-sudo docker run --rm --user 0 -v chokud-actions_action-state:/state chokud-actions-api chown -R 10001:10001 /state
-sudo docker compose up -d --build --wait
-```
+API コンテナは UID/GID 10001 で実行します。API ポートは共通 Docker ネットワークでのみ公開します。
